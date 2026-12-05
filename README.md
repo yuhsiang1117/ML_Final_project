@@ -5,7 +5,8 @@
 
 > **目前進度**：
 > - **房間評估**（`/api/room`）已在後端實作：YOLO-World 偵測物品、MobileSAM 切割，再逐件分析顏色。尚未做白平衡校正。
-> - **單一物件分析**的後端（`/api/detect`、`/api/analyze`、`/api/babyview`）尚未實作，前端會自動切換成**示範模式**（右上角顯示「示範模式」），改由瀏覽器粗略估算，僅供介面展示。
+> - **單一物件分析**（`/api/detect`、`/api/analyze`）已在後端實作：YOLO-World 找候選物件，點選或框選後用 MobileSAM 切出物件再分析顏色。連不到伺服器時，前端會自動切換成**示範模式**（右上角顯示「示範模式」），改由瀏覽器粗略估算。
+> - **寶寶視角**目前由瀏覽器計算（`/api/babyview` 尚未實作）。
 
 ---
 
@@ -145,8 +146,8 @@ docker compose -f docker/compose.yaml cp web:/data/caddy/pki/authorities/local/r
 |------|------|------|------|
 | GET | `/api/health` | ✅ 可用 | 服務與 GPU 狀態 |
 | POST | `/api/room` | ✅ 可用 | 房間照片 + 月齡（+ 點選座標）→ 每件物品的遮罩、顏色分析與房間總結 |
-| POST | `/api/detect` | 🚧 開發中 | 上傳照片，回傳候選物件框 |
-| POST | `/api/analyze` | 🚧 開發中 | 照片 + 月齡 + 物件 → 特徵、適合度、配色建議 |
+| POST | `/api/detect` | ✅ 可用 | 上傳照片，回傳候選物件框 |
+| POST | `/api/analyze` | ✅ 可用 | 照片 + 月齡 + 點選或框選 → 物件遮罩、色彩特徵、明顯程度、配色建議 |
 | POST | `/api/babyview` | 🚧 開發中 | 照片 + 月齡 → 寶寶視角模擬影像 |
 
 尚未實作的端點回 404 時，前端自動改用示範模式；完整的請求／回應格式寫在 [web/js/api.js](web/js/api.js) 開頭，後端照此實作後前端不需修改。
@@ -220,9 +221,10 @@ final_project/
 │   ├── requirements.txt
 │   └── Caddyfile      HTTPS 與反向代理設定
 ├── app/               FastAPI 後端
-│   ├── main.py        API 路由（/api/health、/api/room）
+│   ├── main.py        API 路由（/api/health、/api/detect、/api/analyze、/api/room）
 │   └── pipeline/      config.py（讀 stages.json）、color.py、analysis.py（單件分析）、
-│                      models.py（YOLO-World、MobileSAM）、room.py（房間評估）
+│                      models.py（YOLO-World、MobileSAM）、room.py（房間評估）、
+│                      single.py（單一物件）
 ├── tests/             後端單元測試（不需 GPU）
 ├── web/               前端靜態網頁（不需 build）
 │   ├── index.html     四個畫面：首頁／選物件／分析中／結果

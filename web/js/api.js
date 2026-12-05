@@ -13,7 +13,7 @@
 //       features: { chroma_main /* 80th-percentile chroma */, chroma_mean, chroma_p90, high_chroma_ratio, n_colors,
 //                   object_bg_delta_e, contrast_ratio, area_ratio },
 //       suggestions: [{ hex, name, pattern? }],
-//       mask: { type: "png", data: "data:image/png;base64,..." } | selection }
+//       mask: { type: "png", data: "data:image/png;base64,...", x, y, w, h /* bbox, normalised */ } | selection }
 //   The reminder cards are composed in the UI from `conditions` + stages.json "rules",
 //   so wording stays editable by the education team in one file.
 // POST /api/babyview   form: image(jpeg), age_months(int)  → image/jpeg

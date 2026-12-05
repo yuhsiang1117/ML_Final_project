@@ -13,6 +13,8 @@ from app.pipeline.analysis import analyze_region, babyview_params, dominant_colo
 from app.pipeline.color import (color_name, contrast_ratio, delta_e00, image_lab, infant_category,
                                 relative_luminance, to_linear)
 from app.pipeline.config import load_config, stage_for
+from app.pipeline import single
+from app.pipeline.single import SelectionError, parse_selection
 
 CONFIG = load_config()
 BEIGE = (226, 214, 196)
@@ -130,6 +132,57 @@ class RoomTests(unittest.TestCase):
         missing = {s["name"] for s in res["suggestions"]}
         self.assertTrue({"黃", "綠", "藍", "紫"} <= missing and "紅" not in missing)
         self.assertTrue(res["label_map"].startswith("data:image/png;base64,"))
+
+
+class SingleObjectTests(unittest.TestCase):
+    def stubs(self, boxes=(), masks=()):
+        return mock.patch.multiple(single.models, detect=mock.Mock(return_value=list(boxes)),
+                                   segment_boxes=mock.Mock(return_value=list(masks)),
+                                   segment_points=mock.Mock(return_value=list(masks)))
+
+    def test_parse_selection(self):
+        self.assertEqual(parse_selection('{"type": "point", "x": 0.5, "y": 0.25, "r": 0.1}'),
+                         {"type": "point", "x": 0.5, "y": 0.25, "w": 0.0, "h": 0.0})
+        self.assertEqual(parse_selection('{"type": "box", "x": 0.5, "y": 0.5, "w": 0.75, "h": 0.25}')["w"], 0.5)
+        for bad in ("", "[]", '{"type": "circle", "x": 0, "y": 0}', '{"type": "point", "x": 2, "y": 0}',
+                    '{"type": "box", "x": 0, "y": 0}', '{"type": "box", "x": 0, "y": 0, "w": 0, "h": 1}',
+                    '{"type": "box", "x": 1, "y": 0, "w": 0.5, "h": 0.5}'):
+            with self.assertRaises(SelectionError, msg=bad):
+                parse_selection(bad)
+
+    def test_analyze_box_matches_contract(self):
+        img, mask = scene(BEIGE, RED)
+        with self.stubs(masks=[mask]):
+            sel = parse_selection('{"type": "box", "x": 0.25, "y": 0.25, "w": 0.5, "h": 0.5}')
+            res = single.analyze_object(img, 6, sel, CONFIG)
+            single.models.segment_boxes.assert_called_once_with(mock.ANY, [[40, 40, 120, 120]])
+        self.assertEqual(set(res), {"colors", "features", "conditions", "visibility", "suggestions", "mask"})
+        self.assertEqual(set(res["visibility"]), {s["id"] for s in CONFIG["stages"]})
+        self.assertIn("vivid", res["conditions"])
+        self.assertTrue(res["mask"]["data"].startswith("data:image/png;base64,"))
+        self.assertEqual({k: res["mask"][k] for k in "xywh"}, {"x": 0.25, "y": 0.25, "w": 0.5, "h": 0.5})
+        self.assertNotIn("紅", {s["name"] for s in res["suggestions"]})
+
+    def test_analyze_point_without_mask_fails(self):
+        img, _ = scene(BEIGE, RED)
+        with self.stubs(masks=[]):
+            with self.assertRaises(SelectionError):
+                single.analyze_object(img, 6, parse_selection('{"type": "point", "x": 0.5, "y": 0.5}'), CONFIG)
+            single.models.segment_points.assert_called_once_with(mock.ANY, [[80, 80]])
+
+    def test_newborn_suggestions_prefer_red_over_blue(self):
+        names = [s["name"] for s in single.suggestions([], 0)]
+        self.assertEqual(names[0], "黑白對比")
+        self.assertIn("紅", names)
+        self.assertNotIn("藍", names)
+
+    def test_detect_normalises_and_filters_boxes(self):
+        img = np.zeros((100, 200, 3), np.uint8)
+        dets = [{"box": [20, 10, 120, 60], "label": "球", "label_en": "ball", "score": 0.5},
+                {"box": [0, 0, 2, 2], "label": "x", "label_en": "x", "score": 0.9}]
+        with self.stubs(boxes=dets):
+            boxes = single.detect_objects(img)["boxes"]
+        self.assertEqual(boxes, [{"x": 0.1, "y": 0.1, "w": 0.5, "h": 0.5, "label": "球", "score": 0.5}])
 
 
 if __name__ == "__main__":
