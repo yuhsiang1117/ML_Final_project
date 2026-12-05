@@ -14,6 +14,7 @@ from PIL import Image, UnidentifiedImageError
 
 from .pipeline.config import load_config
 from .pipeline.room import analyze_room
+from .pipeline.whitebalance import METHODS, WhiteBalanceError, parse_box
 
 app = FastAPI(title="Beyond Beige Babies API", version="0.2.0")
 
@@ -44,7 +45,8 @@ def _read_image(data: bytes) -> np.ndarray:
 
 
 @app.post("/api/room")
-async def room(image: UploadFile = File(...), age_months: int = Form(6), points: str = Form("[]")) -> dict:
+async def room(image: UploadFile = File(...), age_months: int = Form(6), points: str = Form("[]"),
+               wb: str = Form("none"), card_box: str = Form("")) -> dict:
     """Room assessment. `points` = JSON list of normalised [x, y] taps for objects the detector missed.
     Photos are processed in memory and not stored."""
     data = await image.read()
@@ -56,6 +58,11 @@ async def room(image: UploadFile = File(...), age_months: int = Form(6), points:
         raise HTTPException(400, "points 格式錯誤") from e
     if not all(0 <= x <= 1 and 0 <= y <= 1 for x, y in pts):
         raise HTTPException(400, "points 必須介於 0 與 1 之間")
+    if wb not in METHODS:
+        raise HTTPException(400, f"wb 必須是 {', '.join(METHODS)} 其中之一")
     rgb = _read_image(data)
     age = max(0, min(60, age_months))
-    return await run_in_threadpool(analyze_room, rgb, age, pts, load_config())
+    try:
+        return await run_in_threadpool(analyze_room, rgb, age, pts, load_config(), wb, parse_box(card_box))
+    except WhiteBalanceError as e:
+        raise HTTPException(400, str(e)) from e

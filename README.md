@@ -4,7 +4,7 @@
 模型推論在伺服器端 GPU 執行，手機瀏覽器只負責拍照與顯示結果。
 
 > **目前進度**：
-> - **房間評估**（`/api/room`）已在後端實作：YOLO-World 偵測物品、MobileSAM 切割，再逐件分析顏色。尚未做白平衡校正。
+> - **房間評估**（`/api/room`）已在後端實作：YOLO-World 偵測物品、MobileSAM 切割，再逐件分析顏色。白平衡可選（`wb` 欄位，預設不校正，待光線實驗決定預設值）。
 > - **單一物件分析**的後端（`/api/detect`、`/api/analyze`、`/api/babyview`）尚未實作，前端會自動切換成**示範模式**（右上角顯示「示範模式」），改由瀏覽器粗略估算，僅供介面展示。
 
 ---
@@ -144,7 +144,7 @@ docker compose -f docker/compose.yaml cp web:/data/caddy/pki/authorities/local/r
 | 方法 | 路徑 | 狀態 | 說明 |
 |------|------|------|------|
 | GET | `/api/health` | ✅ 可用 | 服務與 GPU 狀態 |
-| POST | `/api/room` | ✅ 可用 | 房間照片 + 月齡（+ 點選座標）→ 每件物品的遮罩、顏色分析與房間總結 |
+| POST | `/api/room` | ✅ 可用 | 房間照片 + 月齡（+ 點選座標）→ 每件物品的遮罩、顏色分析與房間總結。可選 `wb`：`none`／`gray_world`／`shades_of_gray`／`gray_card`（需 `card_box`：灰卡的 `[x1, y1, x2, y2]`，0–1） |
 | POST | `/api/detect` | 🚧 開發中 | 上傳照片，回傳候選物件框 |
 | POST | `/api/analyze` | 🚧 開發中 | 照片 + 月齡 + 物件 → 特徵、適合度、配色建議 |
 | POST | `/api/babyview` | 🚧 開發中 | 照片 + 月齡 → 寶寶視角模擬影像 |
@@ -188,7 +188,7 @@ JUPYTER_TOKEN=自訂密碼 docker compose -f docker/compose.yaml --profile dev u
 | 停止所有服務 | `docker compose -f docker/compose.yaml --profile dev down` |
 | 停止並清除模型快取與憑證 | `docker compose -f docker/compose.yaml --profile dev down -v` |
 
-- `app/`、`configs/` 修改後 API 會自動重新載入；`web/` 修改後重新整理瀏覽器即可。
+- `app/` 修改後 API 會自動重新載入；`web/` 修改後重新整理瀏覽器即可。
 - 模型權重（YOLO-World、MobileSAM 等）存在 Docker volume `cache` 中，第一次使用時自動下載，之後不會重複下載；`down -v` 會刪掉它們。
 
 ---
@@ -222,7 +222,8 @@ final_project/
 ├── app/               FastAPI 後端
 │   ├── main.py        API 路由（/api/health、/api/room）
 │   └── pipeline/      config.py（讀 stages.json）、color.py、analysis.py（單件分析）、
-│                      models.py（YOLO-World、MobileSAM）、room.py（房間評估）
+│                      models.py（YOLO-World、MobileSAM）、room.py（房間評估）、
+│                      whitebalance.py（白平衡）
 ├── tests/             後端單元測試（不需 GPU）
 ├── web/               前端靜態網頁（不需 build）
 │   ├── index.html     四個畫面：首頁／選物件／分析中／結果
@@ -233,7 +234,6 @@ final_project/
 │   ├── js/color.js    sRGB ⇄ CIELAB、色名
 │   ├── data/stages.json  年齡分段、提醒規則、門檻、發展里程、寶寶視角參數（整理自研究資料）
 │   └── samples/       範例照片
-├── configs/           月齡階段、規則門檻、寶寶視角參數（YAML）
 ├── docs/              設計分析（app-design-analysis.md）、技術說明（technologies.md）
 ├── experiments/       評估實驗程式（eda_labels.py：標註資料去重、重測信度、彩度門檻）
 └── data/              照片與標註（不進映像、不進版控）
