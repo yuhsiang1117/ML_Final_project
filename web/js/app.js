@@ -24,6 +24,7 @@ const state = {
 
 const stageFor = (age) => stageForCfg(state.config, age);
 let objBaby;
+let analyzeRun = 0;
 
 /* ───────────────────────── navigation ───────────────────────── */
 
@@ -84,16 +85,20 @@ function onFile(e) {
 /* ───────────────────────── single object: select screen ───────────────────────── */
 
 async function runDetect() {
+  const img = state.image;
   const status = $("#detectStatus");
   status.hidden = false;
   status.textContent = "尋找物件中…";
   try {
-    const res = await api.detect(state.image);
+    const res = await api.detect(img);
+    if (img !== state.image) return;
     setMock(res.mock);
     state.boxes = res.boxes || [];
     if (state.boxes.length) {
-      const b = state.boxes[0];
-      state.selection = { type: "box", x: b.x, y: b.y, w: b.w, h: b.h, label: b.label };
+      if (!state.selection) {
+        const b = state.boxes[0];
+        state.selection = { type: "box", x: b.x, y: b.y, w: b.w, h: b.h, label: b.label };
+      }
       $("#selectHint").textContent = `找到 ${state.boxes.length} 個物件，點選要分析的那一個；沒框到的話直接點物件。`;
     } else {
       $("#selectHint").textContent = state.mock
@@ -101,12 +106,14 @@ async function runDetect() {
         : "沒有自動找到物件，請直接點一下要分析的物件。";
     }
   } catch (e) {
-    toast(e.message);
+    if (img === state.image) toast(e.message);
   } finally {
-    status.hidden = true;
-    $("#sizeControl").hidden = !state.mock;
-    $("#analyzeBtn").disabled = !state.selection;
-    drawSelect();
+    if (img === state.image) {
+      status.hidden = true;
+      $("#sizeControl").hidden = !state.mock;
+      $("#analyzeBtn").disabled = !state.selection;
+      drawSelect();
+    }
   }
 }
 
@@ -146,9 +153,10 @@ function drawSelect() {
     if (b.label) {
       const tw = ctx.measureText(b.label).width + 8 * u;
       ctx.fillStyle = active ? "#FF6F45" : "rgba(0,0,0,.6)";
-      ctx.fillRect(b.x * W, b.y * H - 11 * u, tw, 11 * u);
+      const ty = Math.max(b.y * H, 11 * u);
+      ctx.fillRect(b.x * W, ty - 11 * u, tw, 11 * u);
       ctx.fillStyle = "#fff";
-      ctx.fillText(b.label, b.x * W + 4 * u, b.y * H - 3 * u);
+      ctx.fillText(b.label, b.x * W + 4 * u, ty - 3 * u);
     }
   }
 
@@ -177,7 +185,9 @@ function onSelectTap(e) {
   const rect = $("#selectCanvas").getBoundingClientRect();
   const x = (e.clientX - rect.left) / rect.width;
   const y = (e.clientY - rect.top) / rect.height;
-  const hit = state.boxes.find((b) => x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h);
+  const hit = state.boxes
+    .filter((b) => x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h)
+    .sort((a, b) => a.w * a.h - b.w * b.h)[0];
   state.selection = hit
     ? { type: "box", x: hit.x, y: hit.y, w: hit.w, h: hit.h, label: hit.label }
     : { type: "point", x, y, r: state.size };
@@ -195,14 +205,17 @@ function setSize(btn) {
 /* ───────────────────────── single object: analysis ───────────────────────── */
 
 async function runAnalyze() {
-  setLoadingSteps(["切出物件", "校正顏色", "計算色彩特徵", "判斷明顯程度"]);
+  setLoadingSteps(["切出物件", "計算色彩特徵", "判斷明顯程度"]);
   show("loading");
   const stop = runLoadingSteps();
+  const run = ++analyzeRun;
+  const stale = () => run !== analyzeRun || history.state?.screen !== "loading";
   try {
     const [res] = await Promise.all([
       api.analyze(state.image, state.selection, state.age, state.config),
       wait(1500),
     ]);
+    if (stale()) return stop(false);
     setMock(res.mock);
     state.result = res;
     stop();
@@ -212,6 +225,7 @@ async function runAnalyze() {
     show("result", false);
   } catch (e) {
     stop(false);
+    if (stale()) return;
     history.back();
     toast(e.message || "分析失敗，請再試一次");
   }
@@ -257,7 +271,7 @@ function drawThumb() {
   const cv = $("#resultThumb"), img = state.image, sel = state.result.mask || state.selection;
   const W = img.width, H = img.height, m = Math.min(W, H);
   let cx, cy, size;
-  if (sel.type === "box") {
+  if (sel.type === "box" || sel.type === "png") {
     cx = (sel.x + sel.w / 2) * W; cy = (sel.y + sel.h / 2) * H;
     size = Math.max(sel.w * W, sel.h * H) * 1.25;
   } else if (sel.type === "point") {
@@ -328,7 +342,7 @@ function renderFeatures(r) {
   table.append(el("tr", {}, el("th", {}, "偵測到的條件", el("small", {}, "對應研究資料的提醒規則")), el("td", {}, conds)));
   $("#featureNote").textContent = r.mock
     ? "示範模式：數值由瀏覽器估算（未做物件分割與白平衡校正），僅供介面展示。"
-    : "數值由伺服器在白平衡校正後、只用物件遮罩內的像素計算。";
+    : "數值由伺服器只用物件遮罩內的像素計算（尚未做白平衡校正）。";
 }
 
 /* ───────────────────────── mode badge ───────────────────────── */
