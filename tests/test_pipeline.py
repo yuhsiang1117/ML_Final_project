@@ -10,11 +10,12 @@ from skimage.color import rgb2lab
 
 from app.pipeline import room as room_mod
 from app.pipeline.analysis import analyze_region, babyview_params, dominant_colors
-from app.pipeline.color import (color_name, contrast_ratio, delta_e00, image_lab, infant_category,
-                                relative_luminance, to_linear)
+from app.pipeline.color import (chroma, color_name, contrast_ratio, delta_e00, from_linear, image_lab,
+                                infant_category, relative_luminance, to_linear)
 from app.pipeline.config import load_config, stage_for
 from app.pipeline import single
 from app.pipeline.single import SelectionError, parse_selection
+from app.pipeline.whitebalance import WhiteBalanceError, parse_box, white_balance
 
 CONFIG = load_config()
 BEIGE = (226, 214, 196)
@@ -33,6 +34,17 @@ def scene(bg, fg, box=(40, 40, 120, 120), size=160):
     mask = np.zeros((size, size), bool)
     mask[y1:y2, x1:x2] = True
     return img, mask
+
+
+def under_light(img, light):
+    return from_linear(to_linear(img.astype(np.float32) / 255) * np.array(light))
+
+
+def gray_steps(size=60):
+    return np.repeat(np.linspace(40, 220, size).astype(np.uint8)[:, None, None], size, axis=1).repeat(3, axis=2)
+
+
+YELLOW_LIGHT = (1.0, 0.9, 0.6)
 
 
 def analyze(img, mask):
@@ -183,6 +195,65 @@ class SingleObjectTests(unittest.TestCase):
         with self.stubs(boxes=dets):
             boxes = single.detect_objects(img)["boxes"]
         self.assertEqual(boxes, [{"x": 0.1, "y": 0.1, "w": 0.5, "h": 0.5, "label": "球", "score": 0.5}])
+class WhiteBalanceTests(unittest.TestCase):
+    def test_linear_round_trip(self):
+        x = np.linspace(0, 1, 101)
+        np.testing.assert_allclose(from_linear(to_linear(x)), x, atol=1e-6)
+
+    def test_none_returns_input(self):
+        img = under_light(gray_steps(), YELLOW_LIGHT)
+        out, info = white_balance(img)
+        self.assertIs(out, img)
+        self.assertEqual(info["gains"], [1.0, 1.0, 1.0])
+
+    def test_gray_world_and_shades_of_gray_remove_cast(self):
+        img = under_light(gray_steps(), YELLOW_LIGHT)
+        self.assertGreater(chroma(image_lab(img)).max(), 10)
+        for method in ("gray_world", "shades_of_gray"):
+            out, _ = white_balance(img, method)
+            self.assertLess(chroma(image_lab(out)).max(), 1, method)
+
+    def test_gray_card_recovers_scene_up_to_exposure(self):
+        img, _ = scene(BEIGE, RED)
+        img[5:25, 5:25] = 128
+        out, info = white_balance(under_light(img, YELLOW_LIGHT), "gray_card", [5 / 160, 5 / 160, 25 / 160, 25 / 160])
+        self.assertEqual(info["method"], "gray_card")
+        ratio = to_linear(out) / to_linear(img.astype(np.float32) / 255)
+        np.testing.assert_allclose(ratio, ratio.mean(), rtol=1e-3)
+        self.assertEqual(color_name(image_lab(out)[80, 80]), "紅")
+        self.assertEqual(color_name(image_lab(out)[150, 150]), "米色")
+
+    def test_gray_world_washes_out_an_all_beige_room(self):
+        img = np.empty((50, 50, 3), np.uint8)
+        img[:] = BEIGE
+        out, _ = white_balance(img.astype(np.float32) / 255, "gray_world")
+        self.assertEqual(color_name(lab_of(BEIGE)), "米色")
+        self.assertLess(chroma(image_lab(out)[0, 0]), 1)
+
+    def test_errors(self):
+        img = gray_steps().astype(np.float32) / 255
+        with self.assertRaises(WhiteBalanceError):
+            white_balance(img, "auto")
+        with self.assertRaises(WhiteBalanceError):
+            white_balance(img, "gray_card")
+        with self.assertRaises(WhiteBalanceError):
+            white_balance(np.ones((20, 20, 3), np.float32), "gray_card", [0, 0, 1, 1])
+        for bad in ("[0.1, 0.1]", "[0.5, 0.1, 0.2, 0.9]", "[0, 0, 1, 2]", "x", "3"):
+            with self.assertRaises(WhiteBalanceError, msg=bad):
+                parse_box(bad)
+        self.assertIsNone(parse_box(""))
+        self.assertEqual(parse_box("[0, 0.1, 0.5, 1]"), [0, 0.1, 0.5, 1])
+
+    def test_room_reports_white_balance(self):
+        img = (under_light(gray_steps(100), YELLOW_LIGHT) * 255).round().astype(np.uint8)
+        with mock.patch.object(room_mod.models, "detect", return_value=[]), \
+                mock.patch.object(room_mod.models, "segment_boxes", return_value=[]), \
+                mock.patch.object(room_mod.models, "segment_points", return_value=[]):
+            plain = room_mod.analyze_room(img, 4, [], CONFIG)
+            fixed = room_mod.analyze_room(img, 4, [], CONFIG, wb="shades_of_gray")
+        self.assertEqual(plain["white_balance"]["method"], "none")
+        gains = fixed["white_balance"]["gains"]
+        self.assertGreater(gains[2], gains[0])
 
 
 if __name__ == "__main__":
