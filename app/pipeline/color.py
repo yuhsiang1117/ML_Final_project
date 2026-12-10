@@ -10,6 +10,11 @@ def to_linear(rgb01: np.ndarray) -> np.ndarray:
     return np.where(rgb01 <= 0.04045, rgb01 / 12.92, ((rgb01 + 0.055) / 1.055) ** 2.4)
 
 
+def from_linear(lin: np.ndarray) -> np.ndarray:
+    lin = np.clip(lin, 0.0, None)
+    return np.where(lin <= 0.0031308, lin * 12.92, 1.055 * lin ** (1 / 2.4) - 0.055)
+
+
 def image_lab(rgb01: np.ndarray) -> np.ndarray:
     """sRGB image (0–1) → CIELAB (D65)."""
     return rgb2lab(rgb01)

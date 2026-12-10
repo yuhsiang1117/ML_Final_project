@@ -21,6 +21,7 @@ from .analysis import LEVELS, analyze_region, dominant_colors
 from .color import (INFANT_CATEGORIES, INFANT_HUES, chroma, chroma_level, color_name, image_lab,
                     infant_category, lab_to_hex, lch_to_hex, to_linear)
 from .config import stage_for
+from .whitebalance import white_balance
 
 MAX_SIDE = 1024
 MIN_AREA = 0.003      # objects smaller than 0.3 % of the image are ignored
@@ -85,11 +86,13 @@ def _suggestions(present: dict, age: int, config: dict) -> list[dict]:
     return out
 
 
-def analyze_room(rgb: np.ndarray, age: int, points: list[list[float]], config: dict) -> dict:
+def analyze_room(rgb: np.ndarray, age: int, points: list[list[float]], config: dict,
+                 wb: str = "none", card_box: list[float] | None = None) -> dict:
     """rgb: H×W×3 uint8 (orientation already applied). points: normalised [x, y] taps."""
     rgb = _resize(rgb)
     H, W = rgb.shape[:2]
     total = H * W
+    rgb01, wb_info = white_balance(rgb.astype(np.float32) / 255.0, wb, card_box)
 
     # 1–2. propose and segment
     dets = [d for d in models.detect(rgb) if _keep_detection(d, total)]
@@ -104,7 +107,6 @@ def analyze_room(rgb: np.ndarray, age: int, points: list[list[float]], config: d
     label_map, objs = _resolve_overlaps(cands, (H, W))
 
     # 4. per-object colour analysis
-    rgb01 = rgb.astype(np.float32) / 255.0
     lab = image_lab(rgb01)
     lin = to_linear(rgb01)
     objects = []
@@ -173,4 +175,5 @@ def analyze_room(rgb: np.ndarray, age: int, points: list[list[float]], config: d
         "objects": objects,
         "room": room,
         "suggestions": _suggestions(cat_share, age, config),
+        "white_balance": wb_info,
     }
