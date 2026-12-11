@@ -14,45 +14,45 @@
 
 **首頁**：左邊是標題，右邊設定月齡、拍照或點範例照片。往下捲是從米白到紅、黃、藍的色條，標出每個顏色的彩度。
 
-<img src="screenshots/home.jpg" alt="首頁：標題、月齡滑桿、拍照按鈕與兩張範例照片" width="640">
+<img src="screenshots/home.jpg" alt="首頁：標題、月齡滑桿、拍照按鈕與兩張範例照片" width="480">
 
 **說明視窗**：首頁標題下的「說明」打開研究背景，整理四項研究發現、色彩視覺的發展時間軸和參考文獻。
 
-<img src="screenshots/about.jpg" alt="說明視窗：標題「大人覺得溫柔的米色，寶寶不一定看得出來」與四項研究發現的示意圖" width="640">
+<img src="screenshots/about.jpg" alt="說明視窗：標題「大人覺得溫柔的米色，寶寶不一定看得出來」與四項研究發現的示意圖" width="480">
 
 **專案說明**：首頁下方用流程圖說明一張照片怎麼變成提醒卡，捲到這裡時五個步驟會依序亮起。
 
-<img src="screenshots/method.jpg" alt="專案說明：找出物件、校正顏色、量測顏色、套用規則、寶寶視角五個步驟" width="640">
+<img src="screenshots/method.jpg" alt="專案說明：找出物件、校正顏色、量測顏色、套用規則、寶寶視角五個步驟" width="480">
 
 流程圖下面是訓練資料與學習模型：標註資料的規模、色名分類的評估方式、低彩度門檻和標註一致性。
 
-<img src="screenshots/method-data.jpg" alt="資料與學習模型：85 張標註照片、約 50 張不重複影像、14 類色名、ROC AUC 0.88，以及三種模型評估" width="640">
+<img src="screenshots/method-data.jpg" alt="資料與學習模型：85 張標註照片、約 50 張不重複影像、14 類色名、ROC AUC 0.88，以及三種模型評估" width="480">
 
 **單一物件的結果**：判定結果是一整條色帶，綠色代表明顯、琥珀色代表普通、灰色代表不太明顯。色帶下方的時間軸是同一件物品在 10 個月齡階段的明顯程度。
 
-<img src="screenshots/result.jpg" alt="結果頁：放大的物件照片、判定「明顯」、主要彩度量尺與各月齡時間軸" width="640">
+<img src="screenshots/result.jpg" alt="結果頁：放大的物件照片、判定「明顯」、主要彩度量尺與各月齡時間軸" width="480">
 
 **寶寶視角**：左右拖曳比較寶寶和大人看到的畫面，可以切換模擬的月齡。
 
-<img src="screenshots/result-babyview.jpg" alt="寶寶視角：左半邊是 6 個月寶寶看到的模糊低彩度畫面，右半邊是大人看到的畫面" width="640">
+<img src="screenshots/result-babyview.jpg" alt="寶寶視角：左半邊是 6 個月寶寶看到的模糊低彩度畫面，右半邊是大人看到的畫面" width="480">
 
 **主要顏色**：色條的寬度是每個顏色佔物件的面積比例。
 
-<img src="screenshots/result-colors.jpg" alt="主要顏色：依面積比例排列的色條，以及每個顏色的彩度高低與寶寶色類" width="640">
+<img src="screenshots/result-colors.jpg" alt="主要顏色：依面積比例排列的色條，以及每個顏色的彩度高低與寶寶色類" width="480">
 
 **色彩指標**：每個數值畫在自己的刻度上，黑色刻度線是 [web/data/stages.json](web/data/stages.json) 的門檻，斜線區是會觸發提醒的範圍。這張是米色玩具，主要彩度 16.1 落在低彩度門檻 20 以下。
 
-<img src="screenshots/result-metrics.jpg" alt="色彩指標：主要彩度、平均彩度、高彩度像素比例、主要顏色、與背景的色差與亮度對比，各自標出門檻" width="640">
+<img src="screenshots/result-metrics.jpg" alt="色彩指標：主要彩度、平均彩度、高彩度像素比例、主要顏色、與背景的色差與亮度對比，各自標出門檻" width="480">
 
 **房間評估**：照片上的每件物品都有編號，顏色代表對目前年齡的明顯程度。右側是整體判定、房間層級的提醒和房間色盤。
 
-<img src="screenshots/room.jpg" alt="房間評估：12 件編號物品、整體判定「整體明顯」與房間色盤" width="640">
+<img src="screenshots/room.jpg" alt="房間評估：12 件編號物品、整體判定「整體明顯」與房間色盤" width="480">
 
 **手機版**
 
-<img src="screenshots/phone-home.jpg" alt="手機版首頁" width="240">
+<img src="screenshots/phone-home.jpg" alt="手機版首頁" width="180">
 
-<img src="screenshots/phone-result.jpg" alt="手機版結果頁：米色玩具判定為不太明顯，並出現低彩度提醒" width="240">
+<img src="screenshots/phone-result.jpg" alt="手機版結果頁：米色玩具判定為不太明顯，並出現低彩度提醒" width="180">
 
 ---
 
