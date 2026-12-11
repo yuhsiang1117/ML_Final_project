@@ -1,8 +1,11 @@
 import * as api from "./api.js";
 import { createBabyView } from "./babyview.js";
 import { initRoom } from "./room.js";
+import { initHero, setScale } from "./hero.js";
+import { initAbout } from "./about.js";
+import { loadAnime, reducedMotion, revealResult } from "./motion.js";
 import {
-  $, $$, VIS, el, formatAge, stageFor as stageForCfg, toast, storage, wait, loadImage, toCanvas, findingItem,
+  $, $$, VIS, MARK, el, formatAge, stageFor as stageForCfg, toast, storage, wait, loadImage, toCanvas, findingItem,
   renderStageStrip, renderColorList, renderSuggestionList, fillList, setLoadingSteps, runLoadingSteps,
 } from "./ui.js";
 
@@ -28,12 +31,24 @@ let analyzeRun = 0;
 
 /* ───────────────────────── navigation ───────────────────────── */
 
+// Screens further along the flow slide in from the right; going back slides the other way.
+const ORDER = { home: 0, select: 1, loading: 2, result: 3, room: 3 };
+const vtTypes = typeof ViewTransition !== "undefined" && "types" in ViewTransition.prototype;
+let current = "home";
+
 function show(screen, push = true) {
   if ((screen === "select" || screen === "result") && !state.image) screen = "home";
   if (screen === "result" && !state.result) screen = "select";
   if (screen === "room" && !state.roomResult) screen = "home";
-  $$(".screen").forEach((s) => (s.hidden = s.dataset.screen !== screen));
-  window.scrollTo(0, 0);
+  const update = () => {
+    $$(".screen").forEach((s) => (s.hidden = s.dataset.screen !== screen));
+    window.scrollTo(0, 0);
+  };
+  const types = [ORDER[screen] < ORDER[current] ? "backward" : "forward"];
+  if (screen === current || !document.startViewTransition || reducedMotion.matches) update();
+  else if (vtTypes) document.startViewTransition({ update, types });
+  else document.startViewTransition(update); // older engines: plain cross-fade
+  current = screen;
   if (push && history.state?.screen !== screen) history.pushState({ screen }, "");
 }
 
@@ -48,7 +63,12 @@ window.addEventListener("popstate", (e) => {
 function setAge(m, save = true) {
   state.age = Math.max(0, Math.min(MAX_AGE, m));
   const st = stageFor(state.age);
-  $("#ageRange").value = state.age;
+  const range = $("#ageRange");
+  range.value = state.age;
+  range.style.setProperty("--attr-min", range.min);
+  range.style.setProperty("--attr-max", range.max);
+  range.style.setProperty("--control-value", state.age);
+  range.setAttribute("aria-valuetext", formatAge(state.age));
   $("#ageValue").textContent = formatAge(state.age);
   $("#ageChip").textContent = formatAge(state.age);
   $("#stageName").textContent = st.label;
@@ -147,12 +167,12 @@ function drawSelect() {
   ctx.font = `${7 * u}px system-ui, sans-serif`;
   for (const b of state.boxes) {
     const active = sel?.type === "box" && sel.x === b.x && sel.y === b.y;
-    ctx.strokeStyle = active ? "#FF6F45" : "rgba(255,255,255,.9)";
+    ctx.strokeStyle = active ? MARK : "rgba(255,255,255,.9)";
     roundRect(ctx, b.x * W, b.y * H, b.w * W, b.h * H, 4 * u);
     ctx.stroke();
     if (b.label) {
       const tw = ctx.measureText(b.label).width + 8 * u;
-      ctx.fillStyle = active ? "#FF6F45" : "rgba(0,0,0,.6)";
+      ctx.fillStyle = active ? MARK : "rgba(0,0,0,.6)";
       const ty = Math.max(b.y * H, 11 * u);
       ctx.fillRect(b.x * W, ty - 11 * u, tw, 11 * u);
       ctx.fillStyle = "#fff";
@@ -171,7 +191,7 @@ function drawSelect() {
       ctx.stroke();
       ctx.setLineDash([]);
     }
-    ctx.fillStyle = "#FF6F45";
+    ctx.fillStyle = MARK;
     ctx.strokeStyle = "#fff";
     ctx.lineWidth = 2 * u;
     ctx.beginPath();
@@ -223,6 +243,7 @@ async function runAnalyze() {
     renderResult();
     history.replaceState({ screen: "result" }, "");
     show("result", false);
+    revealResult($('[data-screen="result"]'));
   } catch (e) {
     stop(false);
     if (stale()) return;
@@ -233,24 +254,49 @@ async function runAnalyze() {
 
 /* ───────────────────────── single object: result ───────────────────────── */
 
+/** Main chroma on a 0–80 scale, with the low-chroma and vivid thresholds marked. */
+function renderMeter(c, T) {
+  const max = 80, m = $("#chromaMeter");
+  m.style.setProperty("--low", T.low_chroma / max);
+  m.style.setProperty("--vivid", T.vivid / max);
+  m.style.setProperty("--v", Math.min(c, max) / max);
+  $("#chromaValue").textContent = c.toFixed(0);
+  $("#tickLow").textContent = T.low_chroma;
+  $("#tickVivid").textContent = T.vivid;
+  m.setAttribute("aria-label", `主要彩度 ${c.toFixed(0)}（低於 ${T.low_chroma} 為低彩度，${T.vivid} 以上為高彩度）`);
+}
+
 function renderResult() {
   const r = state.result;
   const st = stageFor(state.age);
   const level = r.visibility[st.id] || "mid";
 
-  $("#resultHero").className = `card result-hero lvl-${level}`;
+  $("#resultHero").className = `result-hero verdict lvl-${level}`;
   $("#visAge").textContent = `對 ${formatAge(state.age)}（${st.label}）的孩子`;
   $("#visLevel span").textContent = VIS[level].label;
   $("#visHint").textContent = VIS[level].hint;
+  renderMeter(r.features.chroma_main, state.config.thresholds);
   renderFindings(st, r.conditions);
 
   drawThumb();
   renderStageStrip($("#stageStrip"), state.config.stages, r.visibility, st.id);
   renderColorList($("#colorList"), r.colors, state.age);
+  renderColorStrip($("#colorStrip"), r.colors);
   renderSuggestions(r, level);
   renderMilestone(st);
   renderFeatures(r);
   objBaby.render(state.image, state.age);
+}
+
+/** The object's colours as one strip, each block as wide as its share of the area. */
+function renderColorStrip(box, colors) {
+  box.innerHTML = "";
+  for (const c of colors) {
+    const pct = Math.round(c.ratio * 100);
+    const [r, g, b] = [1, 3, 5].map((i) => parseInt(c.hex.slice(i, i + 2), 16));
+    const dark = 0.2126 * r + 0.7152 * g + 0.0722 * b > 150;
+    box.append(el("i", { style: `--c:${c.hex};--f:${c.ratio}`, class: dark ? "on-light" : "on-dark" }, pct >= 8 ? `${pct}%` : ""));
+  }
 }
 
 function renderFindings(stage, conditions) {
@@ -282,13 +328,14 @@ function drawThumb() {
   size = Math.min(size, m);
   const sx = Math.max(0, Math.min(W - size, cx - size / 2));
   const sy = Math.max(0, Math.min(H - size, cy - size / 2));
-  cv.width = cv.height = 240;
+  const S = 480;
+  cv.width = cv.height = S;
   const ctx = cv.getContext("2d");
-  ctx.drawImage(img, sx, sy, size, size, 0, 0, 240, 240);
-  const k = 240 / size;
+  ctx.drawImage(img, sx, sy, size, size, 0, 0, S, S);
+  const k = S / size;
   ctx.strokeStyle = "#fff";
-  ctx.lineWidth = 3;
-  ctx.setLineDash([8, 5]);
+  ctx.lineWidth = 5;
+  ctx.setLineDash([14, 9]);
   if (sel.type === "box") {
     ctx.strokeRect((sel.x * W - sx) * k, (sel.y * H - sy) * k, sel.w * W * k, sel.h * H * k);
   } else if (sel.type === "point" && state.result.mock) {
@@ -298,7 +345,7 @@ function drawThumb() {
   } else if (sel.type === "png") {
     loadImage(sel.data).then((mask) => {
       ctx.globalAlpha = 0.35;
-      ctx.drawImage(mask, sx * mask.width / W, sy * mask.height / H, size * mask.width / W, size * mask.height / H, 0, 0, 240, 240);
+      ctx.drawImage(mask, sx * mask.width / W, sy * mask.height / H, size * mask.width / W, size * mask.height / H, 0, 0, S, S);
       ctx.globalAlpha = 1;
     });
   }
@@ -323,23 +370,76 @@ function renderMilestone(st) {
   $("#milestoneTip").textContent = st.example ? `生活舉例：${st.example}` : "";
 }
 
+/**
+ * One colour metric as a bar on its own scale. Ticks mark the stages.json
+ * thresholds, the hatched zone is the side of the threshold that triggers a reminder.
+ */
+function gauge({ label, desc, value, text, min = 0, max, ticks = [], zone, kind = "plain", flag, vars = "" }) {
+  const pos = (x) => ((Math.min(Math.max(x, min), max) - min) / (max - min)).toFixed(4);
+  let style = `--v:${pos(value)}${vars}`;
+  if (zone) style += `;--z0:${pos(zone[0])};--z1:${pos(zone[1])}`;
+  return el("li", { class: `metric metric-${kind}${flag ? ` is-${flag.tone}` : ""}`, style },
+    el("div", { class: "metric-head" },
+      el("b", {}, label),
+      el("span", { class: "metric-val" }, text, flag ? el("em", { class: "metric-flag" }, flag.text) : null)),
+    el("div", { class: "metric-bar", "aria-hidden": "true" },
+      zone ? el("i", { class: "metric-zone" }) : null,
+      el("i", { class: "metric-fill" }),
+      ...ticks.map((t) => el("i", { class: "metric-tick", style: `--at:${pos(t)}` }))),
+    ticks.length
+      ? el("div", { class: "metric-ticks", "aria-hidden": "true" }, ...ticks.map((t) => el("span", { style: `--at:${pos(t)}` }, String(t))))
+      : null,
+    el("small", {}, desc));
+}
+
 function renderFeatures(r) {
   const f = r.features;
   const T = state.config.thresholds;
-  const de = r.mock ? "ΔE00（示範模式：未做分割）" : "ΔE00（CIEDE2000）";
-  const rows = [
-    ["主要彩度", `物件中最鮮豔的 20% 達到的 CIELAB chroma；< ${T.low_chroma} 對嬰幼兒視為低彩度（大人約 < ${T.adult_neutral} 才看成無彩色）`, f.chroma_main.toFixed(1)],
-    ["平均彩度", "選取範圍內所有像素", f.chroma_mean.toFixed(1)],
-    ["高彩度像素比例", "彩度 > 30 的面積", `${Math.round(f.high_chroma_ratio * 100)}%`],
-    ["主要顏色數", "佔面積 5% 以上的顏色", f.n_colors],
-    ["與背景的色差", de, f.object_bg_delta_e.toFixed(1)],
-    ["與背景的亮度對比", "WCAG contrast ratio", `${f.contrast_ratio.toFixed(2)} : 1`],
-  ];
-  const conds = r.conditions.map((c) => state.config.conditions[c]).join("、") || "無";
-  const table = $("#featureTable");
-  table.innerHTML = "";
-  for (const [k, d, v] of rows) table.append(el("tr", {}, el("th", {}, k, el("small", {}, d)), el("td", {}, String(v))));
-  table.append(el("tr", {}, el("th", {}, "偵測到的條件", el("small", {}, "對應研究資料的提醒規則")), el("td", {}, conds)));
+  const CMAX = 80;
+  const chromaVars = `;--lo:${T.low_chroma / CMAX};--hi:${T.vivid / CMAX}`;
+  const chromaFlag = (c) => (c < T.low_chroma ? { tone: "warn", text: "低彩度" } : c >= T.vivid ? { tone: "good", text: "高彩度" } : null);
+  const de = f.object_bg_delta_e, cr = f.contrast_ratio;
+  const list = $("#featureTable");
+  list.innerHTML = "";
+  list.append(
+    gauge({
+      label: "主要彩度", kind: "chroma", value: f.chroma_main, text: f.chroma_main.toFixed(1), max: CMAX,
+      ticks: [T.adult_neutral, T.low_chroma, T.vivid], zone: [0, T.low_chroma], vars: chromaVars, flag: chromaFlag(f.chroma_main),
+      desc: `物件中最鮮豔的 20% 像素的 CIELAB 彩度。低於 ${T.low_chroma} 對嬰幼兒算低彩度，${T.vivid} 以上算高彩度；大人大約低於 ${T.adult_neutral} 才會看成無彩色。`,
+    }),
+    gauge({
+      label: "平均彩度", kind: "chroma", value: f.chroma_mean, text: f.chroma_mean.toFixed(1), max: CMAX,
+      ticks: [T.low_chroma, T.vivid], zone: [0, T.low_chroma], vars: chromaVars,
+      desc: "選取範圍內所有像素的平均，刻度和上一列相同。",
+    }),
+    gauge({
+      label: "高彩度像素比例", value: f.high_chroma_ratio, text: `${Math.round(f.high_chroma_ratio * 100)}%`, max: 1,
+      desc: "彩度超過 30 的像素佔選取範圍的比例。",
+    }),
+    el("li", { class: "metric" },
+      el("div", { class: "metric-head" }, el("b", {}, "主要顏色"), el("span", { class: "metric-val" }, `${f.n_colors} 種`)),
+      el("div", { class: "metric-strip", "aria-hidden": "true" },
+        ...r.colors.map((c) => el("i", { style: `--c:${c.hex};--f:${c.ratio}`, title: `${c.name || c.hex} ${Math.round(c.ratio * 100)}%` }))),
+      el("small", {}, "佔面積 5% 以上的顏色，色條寬度是各自的面積比例。")),
+    gauge({
+      label: "與背景的色差", value: de, text: de.toFixed(1), max: 50,
+      ticks: [T.close_delta_e], zone: [0, T.close_delta_e],
+      flag: de < T.close_delta_e ? { tone: "warn", text: "與背景相近" } : { tone: "good", text: "和背景有區隔" },
+      desc: `物件主色和周圍一圈背景的 ${r.mock ? "ΔE00（示範模式：未做分割）" : "ΔE00（CIEDE2000）"}，低於 ${T.close_delta_e} 視為顏色相近。`,
+    }),
+    gauge({
+      label: "與背景的亮度對比", value: cr, text: `${cr.toFixed(2)} : 1`, min: 1, max: 5,
+      ticks: [T.low_luminance_contrast], zone: [1, T.low_luminance_contrast],
+      flag: cr < T.low_luminance_contrast ? { tone: "warn", text: "明暗接近" } : null,
+      desc: `WCAG 亮度對比，從 1 : 1 起算，刻度到 5 : 1 為止。低於 ${T.low_luminance_contrast} : 1 時物件和背景的明暗幾乎一樣。`,
+    }),
+    el("li", { class: "metric" },
+      el("div", { class: "metric-head" }, el("b", {}, "偵測到的條件")),
+      r.conditions.length
+        ? el("ul", { class: "cond-tags" }, ...r.conditions.map((c) => el("li", {}, state.config.conditions[c] || c)))
+        : el("p", { class: "muted small" }, "沒有觸發任何提醒規則。"),
+      el("small", {}, "對應研究資料的提醒規則。")),
+  );
   $("#featureNote").textContent = r.mock
     ? "示範模式：數值由瀏覽器估算（未做物件分割與白平衡校正），僅供介面展示。"
     : "數值由伺服器只用物件遮罩內的像素計算（尚未做白平衡校正）。";
@@ -355,6 +455,9 @@ function setMock(mock) {
 /* ───────────────────────── init ───────────────────────── */
 
 async function init() {
+  loadAnime();
+  initHero();
+  initAbout();
   try {
     state.config = await (await fetch("data/stages.json", { cache: "no-cache" })).json();
   } catch {
@@ -363,10 +466,11 @@ async function init() {
   }
   const saved = parseInt(storage.get(AGE_KEY), 10);
   setAge(Number.isFinite(saved) ? saved : 6, false);
+  setScale(state.config.thresholds);
   history.replaceState({ screen: "home" }, "");
 
   objBaby = createBabyView($("#objBaby"), () => state.config);
-  initRoom({ state, show, getConfig: () => state.config });
+  initRoom({ state, show, getConfig: () => state.config, setMock });
 
   $("#ageRange").addEventListener("input", (e) => setAge(parseInt(e.target.value, 10)));
   $("#ageMinus").addEventListener("click", () => setAge(state.age - 1));
@@ -380,7 +484,7 @@ async function init() {
   $("#analyzeBtn").addEventListener("click", runAnalyze);
   $("#rescanBtn").addEventListener("click", () => $("#fileCamera").click());
   $("#modeBadge").addEventListener("click", () =>
-    toast("示範模式：單一物件分析的後端尚未完成，目前結果由瀏覽器估算，僅供介面展示。", 5000));
+    toast("示範模式：連不到分析伺服器，物件切割與顏色分析改由瀏覽器估算，數值僅供介面展示。", 5000));
 
   const h = await api.health();
   if (!h) setMock(true);

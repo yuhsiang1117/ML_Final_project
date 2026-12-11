@@ -8,7 +8,8 @@ export const VIS = {
   mid: { label: "普通", hint: "看得到，但不算特別突出。" },
   low: { label: "不太明顯", hint: "在這個年齡的眼中較不突出，可搭配鮮豔或高對比的物品。" },
 };
-export const LEVEL_COLORS = { high: "#1F9D55", mid: "#C98A00", low: "#7A808A" };
+export const LEVEL_COLORS = { high: "#1D8048", mid: "#A56C00", low: "#7D766B" }; // = --good / --ok / --low in style.css
+export const MARK = "#FF5A36"; // selection marks drawn on photos
 export const FINDING_ICON = { positive: "✓", notice: "!", info: "i" };
 export const CHROMA_TAG = { low: "低彩度", mid: "中彩度", high: "高彩度" };
 

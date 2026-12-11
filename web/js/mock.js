@@ -149,29 +149,41 @@ function visibilityFor(stage, colors, cr, table) {
 
 /** @returns a result in the same shape the real /api/analyze returns (see api.js). */
 export function analyzeMock(srcCanvas, selection, age, config) {
-  const T = config.thresholds;
   const c = downscale(srcCanvas, 320);
   const W = c.width, H = c.height;
   const data = c.getContext("2d", { willReadFrequently: true }).getImageData(0, 0, W, H).data;
   const { inside, ring } = regionTests(selection, W, H);
-
-  const labs = [], chromas = [];
-  const inLin = [0, 0, 0, 0], ringLin = [0, 0, 0, 0], ringLab = [0, 0, 0];
+  const ins = [], rng = [];
   for (let py = 0; py < H; py++) {
     for (let px = 0; px < W; px++) {
-      const i = (py * W + px) * 4;
-      const r = data[i], g = data[i + 1], b = data[i + 2];
-      if (inside(px, py)) {
-        const lab = rgbToLab(r, g, b);
-        labs.push(lab);
-        chromas.push(chroma(lab[1], lab[2]));
-        inLin[0] += toLinear(r); inLin[1] += toLinear(g); inLin[2] += toLinear(b); inLin[3]++;
-      } else if (ring(px, py)) {
-        const lab = rgbToLab(r, g, b);
-        ringLab[0] += lab[0]; ringLab[1] += lab[1]; ringLab[2] += lab[2];
-        ringLin[0] += toLinear(r); ringLin[1] += toLinear(g); ringLin[2] += toLinear(b); ringLin[3]++;
-      }
+      if (inside(px, py)) ins.push(py * W + px);
+      else if (ring(px, py)) rng.push(py * W + px);
     }
+  }
+  return { ...analyzeRegion(data, W, H, ins, rng, config, age), mask: selection, mock: true };
+}
+
+/**
+ * Colour analysis of one region (the shared core of the single-object and room demos).
+ * data: RGBA pixels of a W×H image; inside / ring: pixel indices of the object and of the
+ * band around it that serves as its local background.
+ */
+export function analyzeRegion(data, W, H, inside, ring, config, age) {
+  const T = config.thresholds;
+  const labs = [], chromas = [];
+  const inLin = [0, 0, 0, 0], ringLin = [0, 0, 0, 0], ringLab = [0, 0, 0];
+  for (const k of inside) {
+    const i = k * 4, r = data[i], g = data[i + 1], b = data[i + 2];
+    const lab = rgbToLab(r, g, b);
+    labs.push(lab);
+    chromas.push(chroma(lab[1], lab[2]));
+    inLin[0] += toLinear(r); inLin[1] += toLinear(g); inLin[2] += toLinear(b); inLin[3]++;
+  }
+  for (const k of ring) {
+    const i = k * 4, r = data[i], g = data[i + 1], b = data[i + 2];
+    const lab = rgbToLab(r, g, b);
+    ringLab[0] += lab[0]; ringLab[1] += lab[1]; ringLab[2] += lab[2];
+    ringLin[0] += toLinear(r); ringLin[1] += toLinear(g); ringLin[2] += toLinear(b); ringLin[3]++;
   }
   if (labs.length < 20) throw new Error("選取範圍太小，請點在物件上或放大取色範圍。");
 
@@ -234,8 +246,6 @@ export function analyzeMock(srcCanvas, selection, age, config) {
       area_ratio: areaRatio,
     },
     suggestions: suggestColors(colors, age),
-    mask: selection,
-    mock: true,
   };
 }
 
