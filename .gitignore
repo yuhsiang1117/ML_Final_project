@@ -9,3 +9,4 @@ __pycache__/
 
 # client / proposal documents stay local (repo is public)
 *.pdf
+.DS_Store
