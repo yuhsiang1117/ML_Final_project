@@ -237,7 +237,7 @@ final_project/
 │   ├── data/stages.json  年齡分段、提醒規則、門檻、發展里程、寶寶視角參數（整理自研究資料）
 │   └── samples/       範例照片
 ├── docs/              設計分析（app-design-analysis.md）、技術說明（technologies.md）
-├── experiments/       評估實驗程式（eda_labels.py：標註資料去重、重測信度、彩度門檻）
+├── experiments/       評估實驗程式（eda_labels.py：標註資料去重、重測信度、彩度門檻；eval_colorname.py：色名分類 rule vs LR vs kNN）
 └── data/              照片與標註（不進映像、不進版控）
 ```
 
