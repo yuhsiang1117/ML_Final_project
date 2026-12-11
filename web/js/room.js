@@ -4,8 +4,9 @@
 
 import * as api from "./api.js";
 import { createBabyView } from "./babyview.js";
+import { revealResult } from "./motion.js";
 import {
-  $, $$, el, VIS, LEVEL_COLORS, CHROMA_TAG, formatAge, stageFor, toast, findingItem, renderStageStrip,
+  $, $$, el, VIS, LEVEL_COLORS, MARK, CHROMA_TAG, formatAge, stageFor, toast, findingItem, renderStageStrip,
   renderColorList, renderSuggestionList, setLoadingSteps, runLoadingSteps, loadImage, toCanvas, wait,
 } from "./ui.js";
 
@@ -14,7 +15,7 @@ const CATEGORIES = ["紅", "黃", "綠", "藍", "紫"];
 const CAT_HEX = { 紅: "#D7263D", 黃: "#F4C20D", 綠: "#2BA84A", 藍: "#1B6CA8", 紫: "#7A3CAA" };
 const hexToRgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
 
-export function initRoom({ state, show, getConfig }) {
+export function initRoom({ state, show, getConfig, setMock }) {
   const room = { image: null, work: null, points: [], result: null, labels: null, selected: null, mode: "level" };
   const baby = createBabyView($("#roomBaby"), getConfig);
 
@@ -34,11 +35,12 @@ export function initRoom({ state, show, getConfig }) {
     show("loading");
     const stop = runLoadingSteps();
     try {
-      const [res] = await Promise.all([api.room(room.image, state.age, room.points), wait(1200)]);
+      const [res] = await Promise.all([api.room(room.image, state.age, room.points, getConfig()), wait(1200)]);
       stop();
       await apply(res);
       history.replaceState({ screen: "room" }, "");
       show("room", false);
+      revealResult($('[data-screen="room"]'));
     } catch (e) {
       stop(false);
       history.back();
@@ -52,7 +54,7 @@ export function initRoom({ state, show, getConfig }) {
     status.textContent = message;
     status.hidden = false;
     try {
-      await apply(await api.room(room.image, state.age, room.points));
+      await apply(await api.room(room.image, state.age, room.points, getConfig()));
     } catch (e) {
       room.points.pop();
       toast(e.message);
@@ -64,14 +66,19 @@ export function initRoom({ state, show, getConfig }) {
   async function apply(res) {
     room.result = res;
     state.roomResult = res;
+    setMock(!!res.mock);
     const W = res.width, H = res.height;
-    const mapImg = await loadImage(res.label_map);
-    const c = el("canvas", { width: W, height: H });
-    const ctx = c.getContext("2d", { willReadFrequently: true });
-    ctx.drawImage(mapImg, 0, 0);
-    const d = ctx.getImageData(0, 0, W, H).data;
-    room.labels = new Uint8Array(W * H);
-    for (let i = 0; i < room.labels.length; i++) room.labels[i] = d[i * 4];
+    if (res.labels) {
+      room.labels = res.labels; // demo mode hands over the label map directly
+    } else {
+      const mapImg = await loadImage(res.label_map);
+      const c = el("canvas", { width: W, height: H });
+      const ctx = c.getContext("2d", { willReadFrequently: true });
+      ctx.drawImage(mapImg, 0, 0);
+      const d = ctx.getImageData(0, 0, W, H).data;
+      room.labels = new Uint8Array(W * H);
+      for (let i = 0; i < room.labels.length; i++) room.labels[i] = d[i * 4];
+    }
     room.work = el("canvas", { width: W, height: H });
     room.work.getContext("2d").drawImage(room.image, 0, 0, W, H);
     if (room.selected && !res.objects.some((o) => o.id === room.selected)) room.selected = null;
@@ -132,7 +139,7 @@ export function initRoom({ state, show, getConfig }) {
     for (const [px, py] of room.points) {
       ctx.beginPath();
       ctx.arc(px * W, py * H, r / 3, 0, Math.PI * 2);
-      ctx.fillStyle = "#FF6F45";
+      ctx.fillStyle = MARK;
       ctx.fill();
     }
   }
@@ -298,7 +305,7 @@ export function initRoom({ state, show, getConfig }) {
   function render() {
     const res = room.result, cfg = getConfig(), stage = stageFor(cfg, state.age), r = res.room;
     const lvl = r.visibility[stage.id];
-    $("#roomSummary").className = `card result-hero lvl-${lvl}`;
+    $("#roomSummary").className = `panel verdict lvl-${lvl}`;
     $("#roomAge").textContent = `對 ${formatAge(state.age)}（${stage.label}）的孩子，這個房間`;
     $("#roomLevel span").textContent = `整體${VIS[lvl].label}`;
     const counts = $("#roomCounts");
@@ -310,9 +317,9 @@ export function initRoom({ state, show, getConfig }) {
     fl.innerHTML = "";
     roomFindings(res, stage, cfg).forEach((f) => fl.append(findingItem(f)));
 
-    $("#roomHint").textContent = res.objects.length
+    $("#roomHint").textContent = (res.mock ? "示範模式：物品是依顏色切出的色塊，不是辨識出來的物件。" : "") + (res.objects.length
       ? `找到 ${res.objects.length} 件物品。點物品看細節；沒被找到的物品，點一下照片上的位置即可加入。`
-      : "沒有自動找到物品，點一下照片上的家具或玩具即可加入。";
+      : "沒有自動找到物品，點一下照片上的家具或玩具即可加入。");
     $("#roomClearPoints").hidden = !room.points.length;
 
     renderPalette(r.palette);

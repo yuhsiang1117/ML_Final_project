@@ -17,6 +17,8 @@
 
 	handle {
 		root * /srv
+		# revalidate every time (a cheap 304 when unchanged), so the browser never mixes old and new JS modules
+		header Cache-Control "no-cache"
 		file_server
 	}
 }
