@@ -41,7 +41,7 @@
 
 - **API**：`GET /api/health`、`POST /api/detect`（候選物件框）、`POST /api/analyze`（單件分析）、`POST /api/room`（房間評估，可帶 `wb` 與 `card_box`）。寶寶視角目前在瀏覽器端計算。
 - **程式**：`app/pipeline/`（`models`、`single`、`room`、`analysis`、`color`、`whitebalance`）、`web/`（純靜態，規則與參數在 `web/data/stages.json`）、`experiments/`、`tests/`。
-- **示範模式**：連不到伺服器時，前端改用瀏覽器內的估算（`web/js/mock.js`），數值只供介面展示。
+- **示範模式**：連不到伺服器，或 `api` 容器還在啟動、已經停止（Caddy 回 502／503／504）時，前端改用瀏覽器內的估算（單件 `web/js/mock.js`、房間 `web/js/mock-room.js`），數值只供介面展示。網址加 `?demo` 可強制進入。
 
 ## 4. 方法重點
 
