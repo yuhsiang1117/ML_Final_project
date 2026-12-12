@@ -1,8 +1,10 @@
 // API layer. Calls the FastAPI backend; when an endpoint is not implemented yet
 // (404/405/501) it falls back to the in-browser demo (mock.js, mock-room.js) and flags `mock: true`.
+// The same happens for one request when Caddy is up but the API is not (502/503/504: the container
+// is starting, reloading or stopped); the next request tries the server again.
 // Add ?demo to the page URL to force the demo even when the server is up (e.g. for a presentation).
 //
-// ── API contract (to be implemented in app/) ─────────────────────────────
+// ── API contract (app/main.py; /api/babyview not implemented yet) ────────
 // POST /api/detect     form: image(jpeg)
 //   → { boxes: [{ x, y, w, h, label, score }] }            (x,y,w,h normalised 0–1)
 // POST /api/analyze    form: image(jpeg), age_months(int), selection(JSON)
@@ -42,6 +44,8 @@ async function post(path, form) {
     missing.add(path);
     throw new NotImplemented(`${path} ${r.status}`);
   }
+  // gateway errors are temporary: demo for this request only, not added to `missing`
+  if ([502, 503, 504].includes(r.status)) throw new NotImplemented(`${path} ${r.status}`);
   if (!r.ok) {
     let msg = `${r.status}`;
     try { msg = (await r.json()).detail || msg; } catch {}

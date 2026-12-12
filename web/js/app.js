@@ -454,16 +454,28 @@ function setMock(mock) {
 
 /* ───────────────────────── init ───────────────────────── */
 
+// Every button is wired only after the config arrives, so a single dropped request must not end the boot.
+async function loadConfig(tries = 3) {
+  for (let i = 0; i < tries; i++) {
+    try {
+      const res = await fetch("data/stages.json", { cache: "no-cache" });
+      if (res.ok) return await res.json();
+    } catch {}
+    await wait(400 * (i + 1));
+  }
+  return null;
+}
+
 async function init() {
   loadAnime();
   initHero();
   initAbout();
-  try {
-    state.config = await (await fetch("data/stages.json", { cache: "no-cache" })).json();
-  } catch {
-    toast("無法載入設定檔 data/stages.json");
+  state.config = await loadConfig();
+  if (!state.config) {
+    toast("無法載入設定檔 data/stages.json，請重新整理再試一次。", 6000);
     return;
   }
+  try { sessionStorage.removeItem("boot-retry"); } catch {}
   const saved = parseInt(storage.get(AGE_KEY), 10);
   setAge(Number.isFinite(saved) ? saved : 6, false);
   setScale(state.config.thresholds);

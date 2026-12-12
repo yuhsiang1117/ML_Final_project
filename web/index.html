@@ -21,6 +21,17 @@
         list.querySelectorAll(".vivid").forEach(function (li) { li.classList.add("on"); });
       }, 2500);
     }
+    // One module that fails to download (a dropped connection) stops the whole app, so no button works.
+    // Reload once; if it fails again, say so instead of leaving dead buttons.
+    addEventListener("error", function (e) {
+      var s = e.target;
+      if (!s || s.tagName !== "SCRIPT" || s.type !== "module") return;
+      var retried = false;
+      try { retried = sessionStorage.getItem("boot-retry") === "1"; sessionStorage.setItem("boot-retry", "1"); } catch (_) {}
+      if (!retried) return location.reload();
+      var t = document.getElementById("toast");
+      if (t) { t.textContent = "網頁有檔案沒載入成功，請重新整理再試一次。"; t.classList.add("show"); }
+    }, true);
   </script>
   <script type="module" src="js/app.js"></script>
 </head>
@@ -330,7 +341,7 @@
                 <span style="--j: 0"><i></i><i></i></span><span style="--j: 1"><i></i><i></i><i></i></span><span style="--j: 2"><i></i><i></i></span><span style="--j: 3"><i></i><i></i></span><span style="--j: 4"><i></i><i></i><i></i></span>
               </div>
               <h4>色名分類 <span class="tag">實驗進行中</span></h4>
-              <p>比較固定色區規則、logistic regression 和 kNN。重複影像放在同一組，用 GroupKFold(5) 切分，看各色 F1、macro-F1 和 bootstrap 95% 信賴區間。評估腳本已完成，結果還沒跑出來。</p>
+              <p>預測每張照片被標了哪些色名，比較固定色區規則、logistic regression 和 kNN。評估腳本已完成，結果還沒跑出來，完整的訓練流程在下面。</p>
             </article>
             <article class="model" style="--k: var(--cat-yellow)">
               <div class="model-fig thr" aria-hidden="true">
@@ -350,6 +361,114 @@
               <p>33 組重複影像的兩次標註，68% 完全一致，平均 Jaccard 0.85。標註只有色名，沒有適合度或月齡的真值，所以我們不訓練適合度分類器，明顯程度改由規則判斷。</p>
             </article>
           </div>
+
+          <section class="train" aria-labelledby="trainTitle">
+            <div class="train-head">
+              <h4 id="trainTitle">色名分類器的訓練流程</h4>
+              <p>輸入一張照片，預測幼教系會替它標哪些色名。資料只有 85 張，每一步都在防止模型把看過的照片背下來，或只學會出現最多的顏色。</p>
+            </div>
+
+            <ol class="tsteps">
+              <li class="tstep" style="--k: var(--cat-red)">
+                <div class="tstep-text">
+                  <span class="tstep-n">01</span>
+                  <h5>合併重複的照片</h5>
+                  <p>85 張裡有 68 張落在 33 組重複影像裡，是同一張照片重新匯出的不同檔案，像素統計完全相同。合併後剩 50 組：17 張單張、31 組兩張、2 組三張。之後切訓練和測試都以組為單位，否則測試時會遇到訓練看過的同一張照片，分數會虛高。</p>
+                </div>
+                <figure class="tfig" aria-hidden="true">
+                  <figcaption class="tfig-bar"><span>85 張</span><i></i><span>50 組</span></figcaption>
+                  <div class="dups" data-fig="groups"></div>
+                  <ul class="dups-key">
+                    <li><i></i>單張 17</li>
+                    <li><i class="k2"></i>兩張一組 31</li>
+                    <li><i class="k3"></i>三張一組 2</li>
+                  </ul>
+                </figure>
+              </li>
+
+              <li class="tstep" style="--k: var(--cat-yellow)">
+                <div class="tstep-text">
+                  <span class="tstep-n">02</span>
+                  <h5>先看標籤怎麼分布</h5>
+                  <p>一張照片可以有好幾個色名。白色出現 30 次，紫色只有 3 次，本專題最在意的米色也只有 4 次，而且重複照片的兩次標註，米色 3 次都不一致。所以出現不到 5 次的顏色不算進 macro-F1，logistic regression 用 <code>class_weight="balanced"</code> 加重少數顏色；app 判斷米色時也不靠色名，改看量到的彩度。</p>
+                </div>
+                <figure class="tfig" role="img" aria-label="色名標籤次數：白 30、藍 17、黃 17、粉紅 15、綠 15、紅 12、灰 11、黑 9、棕 6、橙 4、米色 4、紫 3、其他 2。少於 5 次的不算進 macro-F1。">
+                  <figcaption class="tfig-bar"><span>標籤次數</span><i></i><span>85 張照片</span></figcaption>
+                  <div class="labels">
+                    <span class="labels-cut"><small>5 次</small></span>
+                    <span class="lb" style="--n: 30; --c: #F4EFE6"><b>白</b><i></i><em>30</em></span>
+                    <span class="lb" style="--n: 17; --c: #3D86E0"><b>藍</b><i></i><em>17</em></span>
+                    <span class="lb" style="--n: 17; --c: #F4C20D"><b>黃</b><i></i><em>17</em></span>
+                    <span class="lb" style="--n: 15; --c: #F2A3B5"><b>粉紅</b><i></i><em>15</em></span>
+                    <span class="lb" style="--n: 15; --c: #36B657"><b>綠</b><i></i><em>15</em></span>
+                    <span class="lb" style="--n: 12; --c: #E5414F"><b>紅</b><i></i><em>12</em></span>
+                    <span class="lb" style="--n: 11; --c: #9C968C"><b>灰</b><i></i><em>11</em></span>
+                    <span class="lb is-dark" style="--n: 9; --c: #0E0D0B"><b>黑</b><i></i><em>9</em></span>
+                    <span class="lb" style="--n: 6; --c: #9A6440"><b>棕</b><i></i><em>6</em></span>
+                    <span class="lb is-out" style="--n: 4; --c: #F08A24"><b>橙</b><i></i><em>4</em></span>
+                    <span class="lb is-out is-beige" style="--n: 4; --c: #DCCDB4"><b>米色</b><i></i><em>4</em></span>
+                    <span class="lb is-out" style="--n: 3; --c: #9B62CC"><b>紫</b><i></i><em>3</em></span>
+                    <span class="lb is-out" style="--n: 2; --c: #CFC8BC"><b>其他</b><i></i><em>2</em></span>
+                  </div>
+                  <p class="labels-note"><i></i>斜線：少於 5 次，不算進 macro-F1</p>
+                </figure>
+              </li>
+
+              <li class="tstep" style="--k: var(--cat-green)">
+                <div class="tstep-text">
+                  <span class="tstep-n">03</span>
+                  <h5>把像素變成 43 個數字</h5>
+                  <p>先取畫面中央 50%（物件遮罩還沒接上），每個像素轉成 CIELAB 的明度、彩度和色相。彩色像素依色相分進 12 格，再分低彩度和高彩度；彩度低於 8 的算無彩色，依明度分 4 格；再加上各色相的平均明度和 3 個整體統計，共 43 維。這裡的長條是用網頁上的兩張範例照片即時算的。</p>
+                  <fieldset class="seg" data-ctl="feat">
+                    <legend class="visually-hidden">範例照片</legend>
+                    <label><input type="radio" name="featSample" value="samples/beige.jpg" checked><span>米色範例</span></label>
+                    <label><input type="radio" name="featSample" value="samples/colorful.jpg"><span>鮮豔範例</span></label>
+                  </fieldset>
+                </div>
+                <figure class="tfig">
+                  <figcaption class="tfig-bar"><span>中央 50%</span><i></i><span>43 維特徵</span></figcaption>
+                  <div class="feat" data-fig="features"></div>
+                  <p class="feat-read" aria-live="polite"></p>
+                </figure>
+              </li>
+
+              <li class="tstep" style="--k: var(--cat-blue)">
+                <div class="tstep-text">
+                  <span class="tstep-n">04</span>
+                  <h5>三種分類器</h5>
+                  <p>規則法用 app 的固定色區，替 k-means 找到的主色命名，不需要訓練。另外兩種用上一步的 43 維特徵：logistic regression 替每個顏色各學一條界線，判斷有沒有這個顏色；kNN 找特徵最接近的 5 張照片投票，越近的票越重。</p>
+                  <fieldset class="seg" data-ctl="model">
+                    <legend class="visually-hidden">分類器</legend>
+                    <label><input type="radio" name="trainModel" value="rule" checked><span>規則</span></label>
+                    <label><input type="radio" name="trainModel" value="lr"><span>Logistic</span></label>
+                    <label><input type="radio" name="trainModel" value="knn"><span>kNN</span></label>
+                  </fieldset>
+                </div>
+                <figure class="tfig">
+                  <figcaption class="tfig-bar"><span>特徵空間</span><i></i><span class="tfig-tag">示意</span></figcaption>
+                  <div class="space" data-fig="models" aria-hidden="true"></div>
+                  <p class="space-read" aria-live="polite"></p>
+                </figure>
+              </li>
+
+              <li class="tstep" style="--k: var(--cat-purple)">
+                <div class="tstep-text">
+                  <span class="tstep-n">05</span>
+                  <h5>分組交叉驗證</h5>
+                  <p>GroupKFold(5) 把 50 組分成 5 折，每折 10 組、17 張。每一輪拿一折當測試、其餘四折訓練，5 輪後每張照片都恰好被預測一次，再算各色 F1、macro-F1 和平均 Jaccard。95% 信賴區間以組為單位重抽 2000 次。評估腳本已完成，結果還沒跑出來。</p>
+                </div>
+                <figure class="tfig">
+                  <figcaption class="tfig-bar"><span>GroupKFold(5)</span><i></i><button type="button" class="cv-play" hidden>暫停</button></figcaption>
+                  <div class="cv" data-fig="cv" aria-hidden="true"></div>
+                  <dl class="cv-out">
+                    <div><dt>各色 F1</dt><dd>待跑</dd></div>
+                    <div><dt>macro-F1</dt><dd>待跑</dd></div>
+                    <div><dt>95% 信賴區間</dt><dd>待跑</dd></div>
+                  </dl>
+                </figure>
+              </li>
+            </ol>
+          </section>
         </div>
 
         <div class="arch">

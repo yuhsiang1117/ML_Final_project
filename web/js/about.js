@@ -5,10 +5,12 @@
 // scroll into view.
 
 import { $, $$ } from "./ui.js";
+import { initTrain } from "./train.js";
 
 export function initAbout() {
   initDialog();
   initMethod();
+  initTrain();
 }
 
 function initDialog() {

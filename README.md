@@ -5,7 +5,7 @@
 
 > **目前進度**：
 > - **房間評估**（`/api/room`）已在後端實作：YOLO-World 偵測物品、MobileSAM 切割，再逐件分析顏色。白平衡可選（`wb` 欄位，預設不校正，待光線實驗決定預設值）。
-> - **單一物件分析**（`/api/detect`、`/api/analyze`）已在後端實作：YOLO-World 找候選物件，點選或框選後用 MobileSAM 切出物件再分析顏色。連不到伺服器時，前端會自動切換成**示範模式**（右上角顯示「示範模式」），改由瀏覽器粗略估算。
+> - **單一物件分析**（`/api/detect`、`/api/analyze`）已在後端實作：YOLO-World 找候選物件，點選或框選後用 MobileSAM 切出物件再分析顏色。連不到伺服器，或 `api` 容器還在啟動時，前端會自動切換成**示範模式**（右上角顯示「示範模式」），改由瀏覽器粗略估算。
 > - **寶寶視角**目前由瀏覽器計算（`/api/babyview` 尚未實作）。
 
 ## 介面截圖
@@ -14,45 +14,51 @@
 
 **首頁**：左邊是標題，右邊設定月齡、拍照或點範例照片。往下捲是從米白到紅、黃、藍的色條，標出每個顏色的彩度。
 
-<img src="screenshots/home.jpg" alt="首頁：標題、月齡滑桿、拍照按鈕與兩張範例照片" width="480">
+<img src="screenshots/home.jpg" alt="首頁：標題、月齡滑桿、拍照按鈕與兩張範例照片" width="360">
 
 **說明視窗**：首頁標題下的「說明」打開研究背景，整理四項研究發現、色彩視覺的發展時間軸和參考文獻。
 
-<img src="screenshots/about.jpg" alt="說明視窗：標題「大人覺得溫柔的米色，寶寶不一定看得出來」與四項研究發現的示意圖" width="480">
+<img src="screenshots/about.jpg" alt="說明視窗：標題「大人覺得溫柔的米色，寶寶不一定看得出來」與四項研究發現的示意圖" width="360">
 
 **專案說明**：首頁下方用流程圖說明一張照片怎麼變成提醒卡，捲到這裡時五個步驟會依序亮起。
 
-<img src="screenshots/method.jpg" alt="專案說明：找出物件、校正顏色、量測顏色、套用規則、寶寶視角五個步驟" width="480">
+<img src="screenshots/method.jpg" alt="專案說明：找出物件、校正顏色、量測顏色、套用規則、寶寶視角五個步驟" width="360">
 
 流程圖下面是訓練資料與學習模型：標註資料的規模、色名分類的評估方式、低彩度門檻和標註一致性。
 
-<img src="screenshots/method-data.jpg" alt="資料與學習模型：85 張標註照片、約 50 張不重複影像、14 類色名、ROC AUC 0.88，以及三種模型評估" width="480">
+<img src="screenshots/method-data.jpg" alt="資料與學習模型：85 張標註照片、約 50 張不重複影像、14 類色名、ROC AUC 0.88，以及三種模型評估" width="360">
+
+**色名分類器的訓練流程**：再往下用五張圖走一遍 [experiments/eval_colorname.py](experiments/eval_colorname.py)：重複照片合併成 50 組、各色名的標籤次數、43 維 LCh 特徵、三種分類器和 GroupKFold(5)。特徵長條是瀏覽器用兩張範例照片即時算的；分類器那張用示意資料，但 logistic regression 的界線是用梯度下降實際訓練出來的，kNN 也是實際投票。色名分類的結果還沒跑出來，評估指標先顯示「待跑」。
+
+<img src="screenshots/train.jpg" alt="訓練流程前三步：85 張照片合併成 50 組、各色名標籤次數與 macro-F1 的 5 次門檻、米色範例照片算出的 43 維特徵" width="360">
+
+<img src="screenshots/train-cv.jpg" alt="訓練流程後兩步：logistic regression 學到的藍與黃兩條界線，以及 GroupKFold(5) 五輪訓練與測試" width="360">
 
 **單一物件的結果**：判定結果是一整條色帶，綠色代表明顯、琥珀色代表普通、灰色代表不太明顯。色帶下方的時間軸是同一件物品在 10 個月齡階段的明顯程度。
 
-<img src="screenshots/result.jpg" alt="結果頁：放大的物件照片、判定「明顯」、主要彩度量尺與各月齡時間軸" width="480">
+<img src="screenshots/result.jpg" alt="結果頁：放大的物件照片、判定「明顯」、主要彩度量尺與各月齡時間軸" width="360">
 
 **寶寶視角**：左右拖曳比較寶寶和大人看到的畫面，可以切換模擬的月齡。
 
-<img src="screenshots/result-babyview.jpg" alt="寶寶視角：左半邊是 6 個月寶寶看到的模糊低彩度畫面，右半邊是大人看到的畫面" width="480">
+<img src="screenshots/result-babyview.jpg" alt="寶寶視角：左半邊是 6 個月寶寶看到的模糊低彩度畫面，右半邊是大人看到的畫面" width="360">
 
 **主要顏色**：色條的寬度是每個顏色佔物件的面積比例。
 
-<img src="screenshots/result-colors.jpg" alt="主要顏色：依面積比例排列的色條，以及每個顏色的彩度高低與寶寶色類" width="480">
+<img src="screenshots/result-colors.jpg" alt="主要顏色：依面積比例排列的色條，以及每個顏色的彩度高低與寶寶色類" width="360">
 
 **色彩指標**：每個數值畫在自己的刻度上，黑色刻度線是 [web/data/stages.json](web/data/stages.json) 的門檻，斜線區是會觸發提醒的範圍。這張是米色玩具，主要彩度 16.1 落在低彩度門檻 20 以下。
 
-<img src="screenshots/result-metrics.jpg" alt="色彩指標：主要彩度、平均彩度、高彩度像素比例、主要顏色、與背景的色差與亮度對比，各自標出門檻" width="480">
+<img src="screenshots/result-metrics.jpg" alt="色彩指標：主要彩度、平均彩度、高彩度像素比例、主要顏色、與背景的色差與亮度對比，各自標出門檻" width="360">
 
 **房間評估**：照片上的每件物品都有編號，顏色代表對目前年齡的明顯程度。右側是整體判定、房間層級的提醒和房間色盤。
 
-<img src="screenshots/room.jpg" alt="房間評估：12 件編號物品、整體判定「整體明顯」與房間色盤" width="480">
+<img src="screenshots/room.jpg" alt="房間評估：12 件編號物品、整體判定「整體明顯」與房間色盤" width="360">
 
 **手機版**
 
-<img src="screenshots/phone-home.jpg" alt="手機版首頁" width="180">
+<img src="screenshots/phone-home.jpg" alt="手機版首頁" width="140">
 
-<img src="screenshots/phone-result.jpg" alt="手機版結果頁：米色玩具判定為不太明顯，並出現低彩度提醒" width="180">
+<img src="screenshots/phone-result.jpg" alt="手機版結果頁：米色玩具判定為不太明顯，並出現低彩度提醒" width="140">
 
 ---
 
@@ -118,6 +124,18 @@ curl http://localhost:8080/api/health
 ```
 
 `cuda` 為 `false` 代表容器沒有拿到 GPU，請見 [§6 疑難排解](#6-疑難排解)。
+
+### 2.4 不用 Docker，只看介面
+
+沒有 GPU，或只想改介面時，可以只開前端：
+
+```bash
+python3 tools/serve_web.py
+```
+
+Windows 用 `python`。開啟 <http://localhost:5180>，因為連不到後端，右上角會顯示「示範模式」，結果改由瀏覽器估算。
+
+不要直接雙擊 `web/index.html` 開啟，瀏覽器會擋掉從檔案載入的 ES module，按鈕全部沒有反應。也不要用 `python -m http.server`，它同時送十幾個模組時偶爾會斷線，而且不送 `no-cache`，改完程式後瀏覽器可能混用新舊檔案。
 
 ---
 
@@ -197,7 +215,16 @@ docker compose -f docker/compose.yaml cp web:/data/caddy/pki/authorities/local/r
 | POST | `/api/analyze` | ✅ 可用 | 照片 + 月齡 + 點選或框選 → 物件遮罩、色彩特徵、明顯程度、配色建議 |
 | POST | `/api/babyview` | 🚧 開發中 | 照片 + 月齡 → 寶寶視角模擬影像 |
 
-尚未實作的端點回 404 時，前端自動改用示範模式；完整的請求／回應格式寫在 [web/js/api.js](web/js/api.js) 開頭，後端照此實作後前端不需修改。
+遇到下列情況，前端會改用瀏覽器內的估算，右上角顯示「示範模式」：
+
+| 情況 | 示範模式持續多久 |
+|------|----------------|
+| 連不到伺服器（沒有啟動 Docker） | 只有這一次，下一次請求會再試伺服器 |
+| 回 502／503／504（Caddy 在，但 `api` 容器還在啟動、重新載入或已經停止） | 只有這一次，下一次請求會再試伺服器，成功後「示範模式」標示自動消失 |
+| 端點回 404／405／501（後端沒有這個端點） | 這個端點在本次開啟頁面期間都不再呼叫 |
+| 網址加上 `?demo` | 整個頁面都用示範模式，適合報告時展示 |
+
+其他錯誤不會切換，畫面會顯示伺服器回傳的錯誤訊息，例如 400（參數格式錯誤）、413（照片超過 25 MB）、422（切不出點選的物件）和 500。完整的請求／回應格式寫在 [web/js/api.js](web/js/api.js) 開頭。
 
 API 互動文件：<http://127.0.0.1:8000/docs>
 
@@ -249,10 +276,11 @@ JUPYTER_TOKEN=自訂密碼 docker compose -f docker/compose.yaml --profile dev u
 | `could not select device driver "nvidia"` | 同上，NVIDIA Container Toolkit 未安裝或 Docker 未重啟。 |
 | 手機打不開頁面 | ① 手機與電腦是否同一個 Wi-Fi（訪客網路通常互相隔離）；② 啟動時是否有帶 `LAN_IP`；③ 主機防火牆是否放行：`sudo ufw allow 8443/tcp`。 |
 | 手機出現 SSL / 憑證錯誤且無法繼續 | `LAN_IP` 與實際 IP 不符（例如換了網路），用正確的 `LAN_IP` 重新執行 `up -d`。 |
-| 頁面顯示「無法連線到伺服器」 | API 還在啟動，等幾秒；或用 `logs -f api` 查看錯誤。 |
+| Docker 已啟動，右上角卻顯示「示範模式」 | `api` 容器還在啟動，這段期間 Caddy 回 502，分析會先用示範模式。等 `docker compose -f docker/compose.yaml ps` 顯示 `api` 為 healthy 後再分析一次就會改用伺服器，不需重新整理。一直沒恢復就用 `docker compose -f docker/compose.yaml logs -f api` 查看錯誤。 |
 | `port is already allocated` | 8443 / 8000 / 8888 被其他程式佔用，關閉該程式或修改 `docker/compose.yaml` 的 `ports`。 |
 | 容器內產生的檔案權限不對 | 主機使用者 UID 不是 1000 時，建置時帶入：`UID=$(id -u) GID=$(id -g) docker compose -f docker/compose.yaml build`。 |
 | 顯示卡記憶體不足（CUDA out of memory） | 關閉其他使用 GPU 的程式；`lab` 與 `api` 同時載入模型時會各佔一份記憶體。 |
+| 改了 JS 或 CSS 但畫面沒變 | 用 `tools/serve_web.py` 或 Docker 開啟（兩者都送 `no-cache`），或按 Cmd／Ctrl + Shift + R 強制重新整理。 |
 
 ---
 
@@ -274,14 +302,16 @@ final_project/
 │                      single.py（單一物件）
 │                      whitebalance.py（白平衡）
 ├── tests/             後端單元測試（不需 GPU）
+├── tools/serve_web.py  不用 Docker 預覽前端的靜態伺服器（送 no-cache）
 ├── web/               前端靜態網頁（不需 build）
 │   ├── index.html     五個畫面：首頁／選物件／分析中／結果／房間評估，以及說明視窗
 │   ├── css/style.css  樣式（支援深色模式）
 │   ├── js/app.js      畫面流程與結果呈現
-│   ├── js/api.js      後端 API 呼叫與介面規格；端點未完成時切換示範模式
+│   ├── js/api.js      後端 API 呼叫與介面規格，連不到後端時切換示範模式
 │   ├── js/mock.js     示範模式的瀏覽器端估算
 │   ├── js/mock-room.js  示範模式的房間評估（依顏色切出色塊）
 │   ├── js/about.js    說明視窗的相容處理、專案說明的捲動動畫
+│   ├── js/train.js    訓練流程的五張圖：重複分組、標籤分布、43 維特徵、三種分類器、GroupKFold
 │   ├── js/color.js    sRGB ⇄ CIELAB、色名
 │   ├── data/stages.json  年齡分段、提醒規則、門檻、發展里程、寶寶視角參數（整理自研究資料）
 │   └── samples/       範例照片
