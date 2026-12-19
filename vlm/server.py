@@ -18,7 +18,18 @@ from fastapi.concurrency import run_in_threadpool
 from PIL import Image, UnidentifiedImageError
 
 from .backends import AdviceError, make_backend
-from .prompt import SYSTEM, build_user_prompt, filter_for_age, parse_response, sanitize_context
+from .prompt import (
+    SYSTEM,
+    SYSTEM_OBJECT,
+    build_object_prompt,
+    build_user_prompt,
+    filter_for_age,
+    filter_object_for_age,
+    parse_object_response,
+    parse_response,
+    sanitize_context,
+    sanitize_object_context,
+)
 
 MAX_UPLOAD = 20 * 1024 * 1024
 MAX_SIDE = 1280
@@ -83,3 +94,27 @@ async def advice(image: UploadFile = File(...), context: str = Form(...)) -> dic
         raise HTTPException(e.status, str(e)) from e
     return {"mode": backend.mode, "model": backend.model_name, **filter_for_age(parse_response(raw), ctx),
             "elapsed_s": round(time.time() - started, 1)}
+
+
+@app.post("/api/advice/object")
+async def object_advice(image: UploadFile = File(...), context: str = Form(...)) -> dict:
+    """Generate plain-language explanatory text for a single-object analysis and similar past records."""
+    data = await image.read()
+    if len(data) > MAX_UPLOAD:
+        raise HTTPException(413, "照片太大")
+    try:
+        ctx = sanitize_object_context(json.loads(context))
+    except (ValueError, TypeError) as e:
+        raise HTTPException(400, "context 格式錯誤") from e
+    img = _read_image(data)
+    started = time.time()
+    try:
+        raw = await run_in_threadpool(backend.generate, img, SYSTEM_OBJECT, build_object_prompt(ctx))
+    except AdviceError as e:
+        raise HTTPException(e.status, str(e)) from e
+    return {
+        "mode": backend.mode,
+        "model": backend.model_name,
+        **filter_object_for_age(parse_object_response(raw), ctx),
+        "elapsed_s": round(time.time() - started, 1),
+    }

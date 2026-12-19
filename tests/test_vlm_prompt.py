@@ -5,7 +5,19 @@
 import json
 import unittest
 
-from vlm.prompt import MAX_OBJECTS, SYSTEM, build_user_prompt, filter_for_age, parse_response, sanitize_context
+from vlm.prompt import (
+    MAX_OBJECTS,
+    SYSTEM,
+    SYSTEM_OBJECT,
+    build_object_prompt,
+    build_user_prompt,
+    filter_for_age,
+    filter_object_for_age,
+    parse_object_response,
+    parse_response,
+    sanitize_context,
+    sanitize_object_context,
+)
 
 CTX = {
     "age": "2 個月",
@@ -97,6 +109,52 @@ class ParseTests(unittest.TestCase):
         self.assertFalse(r["format_ok"])
         self.assertEqual(r["summary"], "建議多放一些紅色的玩具。")
         self.assertEqual(r["suggestions"], [])
+
+
+class ObjectAdviceTests(unittest.TestCase):
+    OBJ_CTX = {
+        "age": "6 個月",
+        "stage": {"label": "6–12 個月", "title": "對鮮豔與對比強烈物品感興趣", "summary": "辨色能力已相當成熟"},
+        "item": {
+            "name": "紅色木頭積木",
+            "category": "建構玩具",
+            "level": "明顯",
+            "chroma_main": 72.4,
+            "colors": ["紅 80%", "黃 20%"],
+            "conditions": ["鮮豔色彩"],
+        },
+        "rules": [{"title": "鮮豔色彩", "text": "高彩度物品容易吸引寶寶注意。", "source": "Newman et al., 2026"}],
+        "similar_records": [
+            {
+                "category": "感官玩具",
+                "name": "紅色搖鈴",
+                "age": "5 個月",
+                "reactions": ["主動伸手", "持續注視"],
+                "note": "寶寶看到會主動伸手抓",
+                "reason": "同屬「紅」色系",
+            }
+        ],
+    }
+
+    def test_object_prompt_includes_measurements_and_similar_records(self):
+        p = build_object_prompt(sanitize_object_context(self.OBJ_CTX))
+        for token in ["紅色木頭積木", "主要彩度 72.4", "相似顏色的過往觀察紀錄", "紅色搖鈴", "主動伸手抓"]:
+            self.assertIn(token, p)
+        self.assertIn("量測結果", SYSTEM_OBJECT)
+
+    def test_parse_object_response_and_age_filter(self):
+        raw = json.dumps({
+            "summary": "這顆積木色彩鮮明，對 6 個月寶寶很突出。",
+            "explanation": "主要彩度 72.4 屬於高彩度，且過往紀錄顯示寶寶對紅色搖鈴會主動伸手。",
+            "tips": ["放在寶寶手伸得到的地方", "可以保留低彩度玩具幫助辨色"],
+            "activity": {"title": "顏色配對遊戲", "detail": "請寶寶配對紅色卡片"},
+        }, ensure_ascii=False)
+        parsed = parse_object_response(raw)
+        self.assertTrue(parsed["format_ok"])
+        self.assertEqual(parsed["tips"], ["放在寶寶手伸得到的地方"])
+        filtered = filter_object_for_age(parsed, sanitize_object_context(self.OBJ_CTX))
+        self.assertIsNone(filtered["activity"])
+        self.assertEqual(filtered["dropped"], 2)
 
 
 if __name__ == "__main__":

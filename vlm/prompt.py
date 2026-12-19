@@ -195,3 +195,146 @@ def parse_response(text: str) -> dict:
                 "format_ok": True,
             }
     return {"summary": _s(text, 2000), "suggestions": [], "activities": [], "dropped": 0, "format_ok": False}
+
+
+# ───────────────────────── single-object explanatory text ─────────────────────────
+
+MAX_SIMILAR_RECORDS = 3
+
+SYSTEM_OBJECT = (
+    "你是協助家長理解嬰幼兒色彩視覺的助理。\n"
+    "任務：把程式的 CIELAB 色彩量測結果與幼教系規則，轉譯成家長容易讀懂的白話解說與互動建議。\n"
+    "規則：\n"
+    "1. 彩度高低與明顯程度一律以提供的「量測結果」為準，不要自行推翻量測結果。\n"
+    "2. 絕對不要建議增加或保留低彩度物品來幫助辨色。\n"
+    "3. 若有提供「相似顏色的過往觀察紀錄」，請自然地連結寶寶過去的反應，幫助家長看出偏好與變化。\n"
+    "4. 不要做醫療或發展診斷，不要說低彩度會傷害發展；語氣溫和具體。\n"
+    "5. 互動建議必須符合孩子目前年齡的能力（幾個月大的嬰兒適合近距離注視與追視，不適合配對或命名顏色）。\n"
+    "6. 使用繁體中文。只輸出一個 JSON 物件，不要有其他文字。"
+)
+
+OBJECT_OUTPUT_SPEC = (
+    '輸出格式（JSON）：{"summary": "一句話白話總結這件物品對孩子目前的視覺效果", '
+    '"explanation": "2–3 句說明為什麼規則這樣判斷（結合量測結果與研究出處；若有相似色過往紀錄也一併串連）", '
+    '"tips": ["具體可執行的搭配或擺放建議（1–2 條）"], '
+    '"activity": {"title": "適合這個年齡的互動方式", "detail": "具體怎麼跟孩子互動"}}'
+)
+
+
+def sanitize_object_context(ctx: dict) -> dict:
+    """Sanitize untrusted single-object analysis + similar-record context from the browser."""
+    if not isinstance(ctx, dict):
+        raise ValueError("context must be an object")
+    stage = ctx.get("stage") or {}
+    item = ctx.get("item") or {}
+    out = {
+        "age": _s(ctx.get("age"), 40),
+        "stage": {k: _s(stage.get(k), 200) for k in ("label", "title", "summary", "example")},
+        "item": {
+            "name": _s(item.get("name"), 60),
+            "category": _s(item.get("category"), 30),
+            "level": _s(item.get("level"), 20),
+            "chroma_main": round(_num(item.get("chroma_main")), 1),
+            "colors": [_s(c, 30) for c in (item.get("colors") or [])][:5],
+            "conditions": [_s(c, 60) for c in (item.get("conditions") or [])][:6],
+        },
+        "rules": [],
+        "similar_records": [],
+    }
+    for r in (ctx.get("rules") or [])[:MAX_RULES]:
+        if isinstance(r, dict):
+            out["rules"].append({
+                "title": _s(r.get("title"), 60),
+                "text": _s(r.get("text")),
+                "source": _s(r.get("source"), 60),
+            })
+    for rec in (ctx.get("similar_records") or [])[:MAX_SIMILAR_RECORDS]:
+        if isinstance(rec, dict):
+            out["similar_records"].append({
+                "category": _s(rec.get("category"), 30),
+                "name": _s(rec.get("name"), 50),
+                "age": _s(rec.get("age"), 24),
+                "reactions": [_s(t, 24) for t in (rec.get("reactions") or [])][:5],
+                "note": _s(rec.get("note"), 200),
+                "reason": _s(rec.get("reason"), 80),
+            })
+    return out
+
+
+def build_object_prompt(ctx: dict) -> str:
+    """Build prompt for single-object explanatory text (ctx must already be sanitized)."""
+    st, item = ctx["stage"], ctx["item"]
+    title_parts = [p for p in (item["category"], item["name"]) if p]
+    item_title = "／".join(title_parts) if title_parts else "這件物品"
+    lines = [
+        f"孩子年齡：{ctx['age']}（{st['label']}：{st['title']}）",
+        f"這個階段的視覺特點：{st['summary']}",
+        *([f"適合的互動舉例：{st['example']}"] if st.get("example") else []),
+        "",
+        "【單件量測結果】（CIELAB 色彩空間量測，請以此為準）",
+        f"- 物品：{item_title}",
+        f"- 對這個年齡的明顯程度：{item['level']}（主要彩度 {item['chroma_main']}）",
+        f"- 主要顏色：{'、'.join(item['colors']) or '未知'}",
+        f"- 偵測條件：{'、'.join(item['conditions']) or '無特殊提醒條件'}",
+    ]
+    if ctx["rules"]:
+        lines += ["", "【觸發的研究規則】"]
+        lines += [f"- {r['title']}：{r['text']}（{r['source']}）" for r in ctx["rules"]]
+    if ctx["similar_records"]:
+        lines += ["", "【相似顏色的過往觀察紀錄】（家長先前實際觀察到的寶寶反應）"]
+        for rec in ctx["similar_records"]:
+            rx = "、".join(rec["reactions"])
+            body = rec["note"] or rx or "有紀錄"
+            lines.append(
+                f"- [分類：{rec['category'] or '未分類'}] [年齡：{rec['age']}] "
+                f"{rec['name']}：{body}（{rec['reason']}）"
+            )
+    lines += ["", "請根據以上量測結果、規則與過往觀察紀錄，寫出家長容易懂的解說與互動建議。", OBJECT_OUTPUT_SPEC]
+    return "\n".join(lines)
+
+
+def parse_object_response(text: str) -> dict:
+    """Parse single-object LLM explanation JSON with contradiction filtering."""
+    text = (text or "").strip()
+    fenced = re.search(r"```(?:json)?\s*(\{.*?\})\s*```", text, re.S)
+    candidates = [fenced.group(1)] if fenced else []
+    start, end = text.find("{"), text.rfind("}")
+    if start != -1 and end > start:
+        candidates.append(text[start:end + 1])
+    for c in candidates:
+        try:
+            data = json.loads(c)
+        except json.JSONDecodeError:
+            continue
+        if isinstance(data, dict):
+            raw_tips = [_s(t, 300) for t in (data.get("tips") or []) if _s(t, 300)][:4]
+            kept_tips = [t for t in raw_tips if not _CONTRADICTION.search(t)]
+            act = data.get("activity") if isinstance(data.get("activity"), dict) else None
+            activity = None
+            dropped = len(raw_tips) - len(kept_tips)
+            if act:
+                a_obj = {"title": _s(act.get("title"), 80), "detail": _s(act.get("detail"), 400)}
+                if a_obj["title"] or a_obj["detail"]:
+                    if _contradicts(a_obj):
+                        dropped += 1
+                    else:
+                        activity = a_obj
+            return {
+                "summary": _s(data.get("summary"), 300),
+                "explanation": _s(data.get("explanation"), 800),
+                "tips": kept_tips,
+                "activity": activity,
+                "dropped": dropped,
+                "format_ok": True,
+            }
+    return {"summary": _s(text, 1200), "explanation": "", "tips": [], "activity": None, "dropped": 0, "format_ok": False}
+
+
+def filter_object_for_age(result: dict, ctx: dict) -> dict:
+    """Drop overly advanced colour-naming/matching activities for infants (< 12m)."""
+    if "個月" not in ctx["stage"].get("label", ""):
+        return result
+    act = result.get("activity")
+    if act and _TOO_ADVANCED_FOR_INFANTS.search(f"{act.get('title', '')} {act.get('detail', '')}"):
+        return {**result, "activity": None, "dropped": result.get("dropped", 0) + 1}
+    return result

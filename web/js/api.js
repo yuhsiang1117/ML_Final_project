@@ -161,6 +161,28 @@ export async function advice(canvas, context) {
   return r.json();
 }
 
+/**
+ * POST /api/advice/object  form: image(jpeg), context(JSON summary of single-object analysis + similar records)
+ *   → { mode, model, summary, explanation, tips: [str], activity: {title, detail}|null, format_ok, elapsed_s }
+ */
+export async function objectAdvice(canvas, context) {
+  const form = new FormData();
+  form.append("image", await canvasToBlob(canvas, 1024), "object.jpg");
+  form.append("context", JSON.stringify(context));
+  let r;
+  try {
+    r = await fetch("/api/advice/object", { method: "POST", body: form });
+  } catch {
+    throw new Error("連不到 AI 解說服務。");
+  }
+  if (!r.ok) {
+    let msg = `${r.status}`;
+    try { msg = (await r.json()).detail || msg; } catch {}
+    throw new Error(`AI 解說失敗：${msg}`);
+  }
+  return r.json();
+}
+
 export async function babyView(canvas, age, config, outCanvas) {
   const form = new FormData();
   form.append("image", await canvasToBlob(canvas), "photo.jpg");

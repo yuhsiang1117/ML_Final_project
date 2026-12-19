@@ -1492,3 +1492,128 @@ html:active-view-transition-type(backward)::view-transition-new(root) { animatio
 @media (prefers-reduced-motion: reduce) {
   ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
 }
+
+/* ───────────────────────── Observation records & similarity ───────────────────────── */
+.chip-records { display: inline-flex; align-items: center; gap: 6px; }
+.count-pill {
+  display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 6px;
+  border-radius: 999px; background: var(--accent); color: var(--accent-ink);
+  font-size: .74rem; font-weight: 700; line-height: 1;
+}
+
+.field-input {
+  width: 100%; padding: 10px 12px; border-radius: var(--radius-md);
+  border: 1px solid var(--line); background: var(--surface); color: var(--ink);
+  font: inherit; line-height: 1.5;
+}
+.field-input:focus { outline: 2px solid var(--focus); outline-offset: 1px; border-color: var(--focus); }
+textarea.field-input { resize: vertical; }
+
+.pill-group { display: flex; flex-wrap: wrap; gap: 8px; }
+.pill-chip {
+  padding: 6px 12px; border-radius: 999px; border: 1px solid var(--line);
+  background: var(--surface); color: var(--ink-2); font-size: .88rem; cursor: pointer;
+  transition: background-color .15s, border-color .15s, color .15s;
+}
+.pill-chip:hover { border-color: var(--ink-2); }
+.pill-chip.active {
+  background: var(--ink); border-color: var(--ink); color: var(--paper); font-weight: 600;
+}
+.pill-chip.pill-positive.active { background: var(--good); border-color: var(--good); color: #fff; }
+.pill-chip.pill-negative.active { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+
+.select-meta-box {
+  margin-top: 16px; padding: 14px 16px; border-radius: var(--radius);
+  background: var(--surface); border: 1px solid var(--line);
+  display: grid; gap: 10px;
+}
+
+.similar-list, .records-list {
+  list-style: none; padding: 0; margin: 12px 0 0; display: grid; gap: 12px;
+}
+.similar-card, .record-card {
+  display: grid; grid-template-columns: 76px minmax(0, 1fr); gap: 14px; align-items: start;
+  padding: 14px; border-radius: var(--radius); background: var(--surface); border: 1px solid var(--line);
+}
+.sim-thumb, .rec-thumb {
+  width: 76px; height: 76px; border-radius: var(--radius-md); object-fit: cover;
+  background: var(--surface-2); border: 1px solid var(--line);
+}
+.sim-thumb-empty {
+  display: flex; flex-wrap: wrap; align-content: center; justify-content: center; gap: 4px; padding: 8px;
+}
+.sim-body, .rec-body { min-width: 0; display: grid; gap: 6px; }
+.sim-meta, .rec-title-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: .9rem; }
+.meta-bracket {
+  font-size: .82rem; font-weight: 600; padding: 2px 7px; border-radius: var(--radius-sm);
+  background: var(--surface-2); color: var(--ink-2);
+}
+.sim-name { font-size: .96rem; }
+.sim-note, .rec-note { margin: 2px 0; font-size: .95rem; color: var(--ink); }
+.sim-foot, .rec-foot {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
+  padding-top: 4px; border-top: 1px dashed var(--line);
+}
+.sim-swatches { display: inline-flex; align-items: center; gap: 5px; }
+.mini-swatch {
+  display: inline-block; width: 14px; height: 14px; border-radius: 50%;
+  border: 1px solid rgb(0 0 0 / .16);
+}
+.rx-row { display: flex; flex-wrap: wrap; gap: 6px; }
+.rx-pill {
+  font-size: .78rem; padding: 2px 8px; border-radius: 999px;
+  background: var(--surface-2); color: var(--ink-2);
+}
+.sent-tag {
+  font-size: .76rem; font-weight: 600; padding: 2px 8px; border-radius: 999px;
+}
+.sent-tag.is-positive { background: var(--good-soft); color: var(--good); }
+.sent-tag.is-neutral { background: var(--low-soft); color: var(--low); }
+.sent-tag.is-negative { background: var(--accent-soft); color: var(--accent); }
+
+.rec-form { display: grid; gap: 14px; margin-top: 12px; }
+.rec-field { display: grid; gap: 8px; }
+.rec-label { font-size: .9rem; font-weight: 600; color: var(--ink-2); }
+.rec-submit-row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.rec-saved-msg { color: var(--good); font-weight: 600; }
+
+.obj-advice-act {
+  margin-top: 12px; padding: 12px 14px; border-radius: var(--radius-md);
+  background: var(--surface-2);
+}
+
+.screen-records {
+  max-width: var(--container); margin: 0 auto; padding: 24px var(--gutter) calc(var(--bar-h) + 32px);
+  display: grid; gap: 18px;
+}
+.records-head-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.btn-sm { padding: 7px 12px; font-size: .86rem; min-height: 36px; }
+.insights-highlights { margin: 10px 0 14px; padding-left: 20px; display: grid; gap: 6px; }
+.insights-grid {
+  display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  padding-top: 12px; border-top: 1px solid var(--line);
+}
+.insights-grid h4 { font-size: .92rem; margin-bottom: 8px; color: var(--ink-2); }
+.insight-bars { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; }
+.insight-bar-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: .88rem; }
+.insight-bar {
+  height: 8px; margin-top: 4px; border-radius: 999px; background: var(--surface-2); overflow: hidden;
+}
+.insight-bar i { display: block; height: 100%; background: var(--good); border-radius: 999px; }
+
+.records-filter-bar { display: grid; gap: 10px; }
+.records-empty {
+  padding: 28px 18px; text-align: center; border-radius: var(--radius);
+  background: var(--surface); border: 1px dashed var(--line);
+}
+.rec-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 8px; }
+.rec-actions { display: flex; gap: 12px; align-items: center; }
+.link-danger { color: var(--accent); }
+.record-card-edit { grid-template-columns: 1fr; }
+.edit-grid { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); }
+.edit-grid label, .edit-note { display: grid; gap: 4px; }
+
+@media (max-width: 560px) {
+  .similar-card, .record-card { grid-template-columns: 60px minmax(0, 1fr); gap: 10px; padding: 12px; }
+  .sim-thumb, .rec-thumb { width: 60px; height: 60px; }
+}

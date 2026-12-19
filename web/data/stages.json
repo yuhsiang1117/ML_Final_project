@@ -209,5 +209,27 @@
     { "month": 12, "acuity": 0.5,  "a_scale": 1.0,  "b_scale": 1.0,  "chroma_threshold": 5,  "contrast": 1.0 },
     { "month": 54, "acuity": 1.0,  "a_scale": 1.0,  "b_scale": 1.0,  "chroma_threshold": 2,  "contrast": 1.0 },
     { "month": 60, "acuity": 1.0,  "a_scale": 1.0,  "b_scale": 1.0,  "chroma_threshold": 2,  "contrast": 1.0 }
+  ],
+
+  "record_categories": [
+    "家具",
+    "操作玩具",
+    "扮演玩具",
+    "建構玩具",
+    "感官玩具",
+    "自然物品",
+    "繪本"
+  ],
+
+  "reaction_tags": [
+    { "id": "reach", "label": "主動伸手", "sentiment": "positive" },
+    { "id": "gaze", "label": "持續注視", "sentiment": "positive" },
+    { "id": "smile", "label": "微笑／興奮", "sentiment": "positive" },
+    { "id": "grasp", "label": "抓握探索", "sentiment": "positive" },
+    { "id": "repeat", "label": "反覆把玩", "sentiment": "positive" },
+    { "id": "glance", "label": "短暫看一眼", "sentiment": "neutral" },
+    { "id": "ignore", "label": "沒有特別注意", "sentiment": "neutral" },
+    { "id": "avoid", "label": "轉頭避開", "sentiment": "negative" },
+    { "id": "push", "label": "推開／抗拒", "sentiment": "negative" }
   ]
 }

@@ -1,6 +1,7 @@
 import * as api from "./api.js";
 import { createBabyView } from "./babyview.js";
 import { initRoom } from "./room.js";
+import { initRecords } from "./records-ui.js";
 import { initHero, setScale } from "./hero.js";
 import { initAbout } from "./about.js";
 import { loadAnime, reducedMotion, revealResult } from "./motion.js";
@@ -23,16 +24,19 @@ const state = {
   mock: false,
   result: null,
   roomResult: null,
+  pendingCategory: "",
+  pendingName: "",
 };
 
 const stageFor = (age) => stageForCfg(state.config, age);
 let objBaby;
+let recordsApi;
 let analyzeRun = 0;
 
 /* ───────────────────────── navigation ───────────────────────── */
 
 // Screens further along the flow slide in from the right; going back slides the other way.
-const ORDER = { home: 0, select: 1, loading: 2, result: 3, room: 3 };
+const ORDER = { home: 0, select: 1, loading: 2, result: 3, room: 3, records: 3 };
 const vtTypes = typeof ViewTransition !== "undefined" && "types" in ViewTransition.prototype;
 let current = "home";
 
@@ -85,6 +89,7 @@ async function useImage(src, revoke = false) {
     state.selection = null;
     state.result = null;
     state.boxes = [];
+    recordsApi?.resetDraft();
     show("select");
     drawSelect();
     runDetect();
@@ -287,6 +292,7 @@ function renderResult() {
   renderMilestone(st);
   renderFeatures(r);
   objBaby.render(state.image, state.age);
+  recordsApi?.onResultRendered(r);
 }
 
 /** The object's colours as one strip, each block as wide as its share of the area. */
@@ -451,7 +457,7 @@ function renderFeatures(r) {
 /** Shown while the last analysis ran in demo mode; room assessment falls back too (mock-room.js). */
 function updateBadge() {
   const screen = $$(".screen").find((s) => !s.hidden)?.dataset.screen;
-  $("#modeBadge").hidden = !(state.mock && ["home", "select", "result", "room"].includes(screen));
+  $("#modeBadge").hidden = !(state.mock && ["home", "select", "result", "room", "records"].includes(screen));
 }
 
 function setMock(mock) {
@@ -490,6 +496,7 @@ async function init() {
 
   objBaby = createBabyView($("#objBaby"), () => state.config);
   initRoom({ state, show, getConfig: () => state.config, setMock });
+  recordsApi = initRecords({ state, show, getConfig: () => state.config });
 
   $("#ageRange").addEventListener("input", (e) => setAge(parseInt(e.target.value, 10)));
   $("#ageMinus").addEventListener("click", () => setAge(state.age - 1));
@@ -497,7 +504,11 @@ async function init() {
   $("#fileCamera").addEventListener("change", onFile);
   $("#fileAlbum").addEventListener("change", onFile);
   $$("[data-sample]").forEach((b) => b.addEventListener("click", () => useImage(b.dataset.sample)));
-  $$("[data-go]").forEach((b) => b.addEventListener("click", () => show(b.dataset.go)));
+  $$("[data-go]").forEach((b) => b.addEventListener("click", () => {
+    if (b.dataset.go === "records") recordsApi?.openRecords();
+    else show(b.dataset.go);
+  }));
+  $("#recordsNewScanBtn")?.addEventListener("click", () => $("#fileCamera").click());
   $("#selectCanvas").addEventListener("click", onSelectTap);
   $$("#sizeControl button").forEach((b) => b.addEventListener("click", () => setSize(b)));
   $("#analyzeBtn").addEventListener("click", runAnalyze);

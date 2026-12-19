@@ -47,6 +47,9 @@
       </button>
       <div class="topbar-right">
         <button id="modeBadge" class="badge" hidden>示範模式</button>
+        <button id="openRecordsBtn" class="chip chip-records" type="button" aria-label="開啟寶寶觀察紀錄">
+          觀察紀錄 <span id="recordsCount" class="count-pill" hidden>0</span>
+        </button>
         <button id="ageChip" class="chip" data-go="home" aria-label="修改寶寶月齡">6 個月</button>
       </div>
     </div>
@@ -515,6 +518,13 @@
         <button role="radio" data-size="0.2" aria-checked="true">中</button>
         <button role="radio" data-size="0.32" aria-checked="false">大</button>
       </div>
+      <div class="select-meta-box">
+        <div class="select-meta-head">
+          <span class="small muted">先選個分類和名字，之後比較好找（可略過）</span>
+        </div>
+        <div id="selectCatChips" class="pill-group" role="group" aria-label="物件分類"></div>
+        <input id="selectItemName" type="text" class="field-input" maxlength="80" placeholder="幫它取個名字，例如：紅色積木、布書、米色餐椅（可不填）">
+      </div>
       <div class="bottom-bar">
         <button class="btn btn-secondary" data-go="home">重拍</button>
         <button class="btn btn-primary" id="analyzeBtn" disabled>開始分析</button>
@@ -561,6 +571,69 @@
           <ol class="stage-strip" id="stageStrip"></ol>
         </section>
       </div>
+
+      <section class="result-sec similar-sec" id="similarRecordsSec" aria-labelledby="similarRecordsTitle" hidden>
+        <div class="sec-head">
+          <h2 id="similarRecordsTitle" class="band-title">以前拍過類似顏色的東西</h2>
+          <button type="button" class="link small" data-go="records">看全部紀錄</button>
+        </div>
+        <p id="similarRecordsHint" class="muted small"></p>
+        <ul id="similarRecordsList" class="similar-list"></ul>
+      </section>
+
+      <section class="result-sec record-log-sec" id="recordLogSec" aria-labelledby="recordLogTitle">
+        <div class="sec-head">
+          <h2 id="recordLogTitle" class="band-title">記下寶寶看到它的反應</h2>
+          <span class="tag">觀察紀錄</span>
+        </div>
+        <p class="muted small">有時候只是剛好看到寶寶在看或玩某個東西。把分類和反應記下來，下次拍到類似顏色的東西時，就能對照寶寶以前喜不喜歡。</p>
+        <form id="recForm" class="rec-form">
+          <div class="rec-field">
+            <label class="rec-label" for="recItemName">玩具／物品名稱</label>
+            <input id="recItemName" type="text" class="field-input" maxlength="80" placeholder="例如：紅色木頭積木、布書、米色圍兜">
+          </div>
+          <div class="rec-field">
+            <span class="rec-label">屬於哪一類（可直接點，或自己打）</span>
+            <div id="recCatChips" class="pill-group" role="group" aria-label="選擇物品分類"></div>
+            <input id="recCustomCat" type="text" class="field-input" maxlength="40" placeholder="想自己取分類也可以，例如：洗澡玩具、餐具">
+          </div>
+          <div class="rec-field">
+            <span class="rec-label">寶寶當時的反應（可複選）</span>
+            <div id="recReactionChips" class="pill-group" role="group" aria-label="寶寶反應標籤"></div>
+          </div>
+          <div class="rec-field">
+            <label class="rec-label" for="recNote">補充筆記</label>
+            <textarea id="recNote" class="field-input" rows="3" maxlength="1000" placeholder="例如：寶寶看到紅色積木會主動伸手，並一直盯著看。"></textarea>
+          </div>
+          <div class="rec-submit-row">
+            <button type="submit" id="recSaveBtn" class="btn btn-primary">儲存這筆紀錄</button>
+            <span id="recSavedMsg" class="rec-saved-msg small" role="status" aria-live="polite" hidden></span>
+          </div>
+        </form>
+      </section>
+
+      <section class="result-sec advice obj-advice" id="objAdviceCard" aria-labelledby="objAdviceTitle" hidden>
+        <div class="sec-head">
+          <h2 id="objAdviceTitle" class="band-title">白話說明</h2>
+          <span class="tag" id="objAdviceMode"></span>
+        </div>
+        <p class="muted small" id="objAdviceNotice"></p>
+        <button type="button" class="btn btn-secondary advice-btn" id="objAdviceBtn">幫我整理成白話</button>
+        <p class="advice-status" id="objAdviceStatus" role="status" aria-live="polite" hidden></p>
+        <div id="objAdviceResult" hidden>
+          <p class="advice-summary" id="objAdviceSummary"></p>
+          <p id="objAdviceExplanation"></p>
+          <div id="objAdviceTipsWrap">
+            <h4>具體做法</h4>
+            <ul class="advice-list" id="objAdviceTips"></ul>
+          </div>
+          <div id="objAdviceActivityWrap" class="obj-advice-act">
+            <h4 id="objAdviceActivityTitle"></h4>
+            <p id="objAdviceActivityDetail"></p>
+          </div>
+          <p class="muted small" id="objAdviceMeta"></p>
+        </div>
+      </section>
 
       <section class="result-sec babyview" id="objBaby" aria-labelledby="objBabyTitle">
         <div class="sec-text">
@@ -736,6 +809,52 @@
       <div class="bottom-bar">
         <button class="btn btn-secondary" data-go="home">回首頁</button>
         <button class="btn btn-primary" id="roomRescan">再拍一間</button>
+      </div>
+    </section>
+
+    <!-- ───────────── 觀察紀錄庫與偏好分析 ───────────── -->
+    <section class="screen screen-records" data-screen="records" hidden>
+      <div class="screen-head">
+        <p class="eyebrow">觀察紀錄</p>
+        <h2 class="screen-title">寶寶的觀察紀錄本</h2>
+        <p class="muted small" id="recordsModeNote"></p>
+      </div>
+
+      <section class="panel insights-panel" aria-labelledby="insightsTitle">
+        <div class="panel-head">
+          <h3 id="insightsTitle">寶寶喜歡什麼顏色？</h3>
+          <div class="records-head-actions">
+            <button type="button" id="seedDemoRecordsBtn" class="btn btn-secondary btn-sm">載入範例看看</button>
+            <button type="button" id="exportRecordsBtn" class="btn btn-secondary btn-sm" hidden>匯出備份</button>
+          </div>
+        </div>
+        <ul id="insightsHighlights" class="insights-highlights"></ul>
+        <div class="insights-grid">
+          <div>
+            <h4>哪些顏色寶寶比較有興趣</h4>
+            <ul id="insightsByColor" class="insight-bars"></ul>
+          </div>
+          <div>
+            <h4>鮮豔度有差嗎</h4>
+            <ul id="insightsByChroma" class="insight-bars"></ul>
+          </div>
+          <div>
+            <h4>不同種類的東西</h4>
+            <ul id="insightsByCategory" class="insight-bars"></ul>
+          </div>
+        </div>
+      </section>
+
+      <section class="records-filter-bar" aria-label="篩選觀察紀錄">
+        <input id="recordsSearch" type="search" class="field-input" placeholder="搜尋名稱、分類或筆記…">
+        <div id="recordsFilterCats" class="pill-group" role="group" aria-label="依分類篩選"></div>
+      </section>
+
+      <ul id="recordsList" class="records-list"></ul>
+
+      <div class="bottom-bar">
+        <button class="btn btn-secondary" data-go="home">回首頁</button>
+        <button class="btn btn-primary" id="recordsNewScanBtn">再拍一件</button>
       </div>
     </section>
   </main>

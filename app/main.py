@@ -8,16 +8,18 @@ import json
 
 import numpy as np
 import torch
-from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi import Body, FastAPI, File, Form, HTTPException, Query, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from PIL import Image, UnidentifiedImageError
 
+from . import storage
 from .pipeline.config import load_config
 from .pipeline.room import analyze_room
+from .pipeline.similarity import find_similar_records, summarize_records
 from .pipeline.single import SelectionError, analyze_object, detect_objects, parse_selection
 from .pipeline.whitebalance import METHODS, WhiteBalanceError, parse_box
 
-app = FastAPI(title="Beyond Beige Babies API", version="0.2.0")
+app = FastAPI(title="Beyond Beige Babies API", version="0.3.0")
 
 MAX_UPLOAD = 25 * 1024 * 1024
 
@@ -92,3 +94,64 @@ async def room(image: UploadFile = File(...), age_months: int = Form(6), points:
         return await run_in_threadpool(analyze_room, rgb, age, pts, load_config(), wb, parse_box(card_box))
     except WhiteBalanceError as e:
         raise HTTPException(400, str(e)) from e
+
+
+# ───────────────────────── observation records & similarity ─────────────────────────
+
+
+@app.get("/api/records")
+def get_records(
+    category: str | None = Query(default=None),
+    q: str | None = Query(default=None),
+    age_min: int | None = Query(default=None, ge=0, le=60),
+    age_max: int | None = Query(default=None, ge=0, le=60),
+    limit: int = Query(default=200, ge=1, le=500),
+) -> dict:
+    items = storage.list_records(category=category, q=q, age_min=age_min, age_max=age_max, limit=limit)
+    return {"records": items, "total": len(items)}
+
+
+@app.post("/api/records", status_code=201)
+def post_record(payload: dict = Body(...)) -> dict:
+    try:
+        rec = storage.create_record(payload)
+    except storage.RecordValidationError as e:
+        raise HTTPException(400, str(e)) from e
+    return {"record": rec}
+
+
+@app.patch("/api/records/{record_id}")
+def patch_record(record_id: str, payload: dict = Body(...)) -> dict:
+    try:
+        rec = storage.update_record(record_id, payload)
+    except storage.RecordValidationError as e:
+        raise HTTPException(400, str(e)) from e
+    if not rec:
+        raise HTTPException(404, "找不到這筆觀察紀錄")
+    return {"record": rec}
+
+
+@app.delete("/api/records/{record_id}")
+def remove_record(record_id: str) -> dict:
+    if not storage.delete_record(record_id):
+        raise HTTPException(404, "找不到這筆觀察紀錄")
+    return {"deleted": True, "id": record_id}
+
+
+@app.post("/api/records/similar")
+def post_similar_records(payload: dict = Body(...)) -> dict:
+    colors = payload.get("colors")
+    if not isinstance(colors, list):
+        raise HTTPException(400, "colors 必須是陣列")
+    limit = int(payload.get("limit", 5) or 5)
+    max_de = float(payload.get("max_de", 24.0) or 24.0)
+    exclude_id = payload.get("exclude_id")
+    all_records = storage.list_records(limit=500)
+    matches = find_similar_records(colors, all_records, limit=limit, max_de=max_de, exclude_id=exclude_id)
+    return {"matches": matches, "total_records": len(all_records)}
+
+
+@app.get("/api/records/insights")
+def get_record_insights() -> dict:
+    all_records = storage.list_records(limit=500)
+    return summarize_records(all_records)

@@ -310,6 +310,11 @@ agy 在容器內被限制為唯讀：每次請求有獨立的工作資料夾，�
 | POST | `/api/babyview` | 🚧 開發中 | 照片 + 月齡 → 寶寶視角模擬影像 |
 | GET | `/api/advice/health` | ✅ 可用 | AI 建議服務的模式、模型與是否就緒（`vlm` 服務） |
 | POST | `/api/advice` | ✅ 可用 | 房間照片 + 分析結果摘要 → 佈置建議與親子遊戲（`vlm` 服務） |
+| POST | `/api/advice/object` | ✅ 可用 | 單件照片 + 量測結果 + 規則 + 相似色過往紀錄 → 白話解說與互動建議（`vlm` 服務） |
+| GET / POST | `/api/records` | ✅ 可用 | 查詢（依分類／關鍵字／月齡）與新增家長觀察紀錄（SQLite `data/records.db`；示範模式降級為瀏覽器本機儲存） |
+| PATCH / DELETE | `/api/records/{id}` | ✅ 可用 | 編輯分類／名稱／筆記或刪除觀察紀錄 |
+| POST | `/api/records/similar` | ✅ 可用 | 依 CIELAB ΔE00 比對相似顏色的過往觀察紀錄 |
+| GET | `/api/records/insights` | ✅ 可用 | 整合分析各色類、彩度與玩具分類的寶寶反應統計 |
 
 遇到下列情況，前端會改用瀏覽器內的估算，右上角顯示「示範模式」：
 
