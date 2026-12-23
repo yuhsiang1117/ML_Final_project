@@ -10,6 +10,8 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+from PIL import Image
+
 from vlm.backends import AgyBackend
 
 DENY = ["command(*)", "write_file(*)", "read_url(*)", "execute_url(*)", "mcp(*)"]
@@ -25,6 +27,7 @@ class AgyAuthTests(unittest.TestCase):
         fake.write_text(f'#!/bin/sh\n[ "$1 $2" = "login --status" ] && [ -e "{self.signed_in}" ]\n')
         fake.chmod(fake.stat().st_mode | stat.S_IEXEC)
         patches = [mock.patch.object(AgyBackend, "SETTINGS", self.settings),
+                   mock.patch.object(AgyBackend, "WORKSPACES", self.tmp / "ws"),
                    mock.patch.dict(os.environ, {"AGY_BIN": str(fake)})]
         for p in patches:
             p.start()
@@ -56,6 +59,64 @@ class AgyAuthTests(unittest.TestCase):
         self.assertEqual(s["theme"], "dark")
         self.assertEqual(s["toolPermission"], "default")
         self.assertEqual(s["permissions"]["deny"], DENY)
+
+
+# A fake `agy -p` that behaves like the real one where it matters: it reads the photo in the working
+# directory, saves a copy of it plus a transcript under $HOME/.gemini, refreshes the sign-in token,
+# and prints the JSON envelope.
+FAKE_AGY = r"""#!/bin/sh
+if [ "$1 $2" = "login --status" ]; then exit 0; fi
+G="$HOME/.gemini/antigravity-cli"
+[ -f room.jpg ] || { echo '{"status":"ERROR","error":"no photo"}'; exit 0; }
+[ -f "$G/antigravity-oauth-token-unified" ] || { echo '{"status":"ERROR","error":"no token"}'; exit 0; }
+mkdir -p "$G/brain/c1/media" "$G/conversations"
+cp room.jpg "$G/brain/c1/media/step_2_media_0.jpg"
+echo "prompt" > "$G/brain/c1/transcript.jsonl"; echo db > "$G/conversations/c1.db"
+sleep 1; echo refreshed > "$G/antigravity-oauth-token-unified"
+echo '{"status":"SUCCESS","response":"{\"summary\": \"ok\"}","conversation_id":"c1"}'
+"""
+
+
+class AgyHistoryTests(unittest.TestCase):
+    """No photo or prompt may outlive a request in agy's own folders."""
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+        self.real = self.tmp / "real" / ".gemini" / "antigravity-cli"
+        self.real.mkdir(parents=True)
+        (self.real / "antigravity-oauth-token-unified").write_text("token")
+        self.ws = self.tmp / "agy-ws"
+        fake = self.tmp / "agy"
+        fake.write_text(FAKE_AGY)
+        fake.chmod(fake.stat().st_mode | stat.S_IEXEC)
+        patches = [mock.patch.object(AgyBackend, "SETTINGS", self.real / "settings.json"),
+                   mock.patch.object(AgyBackend, "WORKSPACES", self.ws),
+                   mock.patch.dict(os.environ, {"AGY_BIN": str(fake), "GEMINI_API_KEY": ""})]
+        for p in patches:
+            p.start()
+            self.addCleanup(p.stop)
+
+    def test_startup_purges_old_history_but_keeps_sign_in(self):
+        (self.real / "brain" / "old" / "media").mkdir(parents=True)
+        (self.real / "brain" / "old" / "media" / "photo.jpg").write_bytes(b"jpg")
+        (self.real / "conversation_summaries.db").write_text("x")
+        (self.ws / "req-stale").mkdir(parents=True)
+        AgyBackend()
+        self.assertFalse((self.real / "brain").exists())
+        self.assertFalse((self.real / "conversation_summaries.db").exists())
+        self.assertEqual(list(self.ws.iterdir()), [])
+        self.assertEqual((self.real / "antigravity-oauth-token-unified").read_text(), "token")
+        self.assertTrue((self.real / "settings.json").exists())
+
+    def test_request_leaves_no_photo_or_transcript(self):
+        b = AgyBackend()
+        out = b.generate(Image.new("RGB", (8, 8), "red"), "system", "user")
+        self.assertEqual(json.loads(out), {"summary": "ok"})
+        leftovers = [p for p in self.tmp.rglob("*") if p.is_file() and p.suffix in (".jpg", ".jsonl", ".db")]
+        self.assertEqual(leftovers, [])
+        self.assertEqual(list(self.ws.iterdir()), [])
+        # the token agy refreshed during the request is kept for the next one
+        self.assertEqual((self.real / "antigravity-oauth-token-unified").read_text().strip(), "refreshed")
 
 
 if __name__ == "__main__":

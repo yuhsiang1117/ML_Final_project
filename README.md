@@ -296,7 +296,7 @@ echo "GEMINI_API_KEY=你的金鑰" >> docker/.env
 VLM_MODE=agy docker compose -f docker/compose.yaml up -d vlm
 ```
 
-agy 在容器內被限制為唯讀：每次請求有獨立的工作資料夾，裡面只有這張照片；agy 只能讀取這個資料夾，讀不到其他請求的照片或登入憑證，也不能執行指令、寫檔或開啟網址（deny 規則）。目前版本的 agy 無法關閉內建的網路搜尋，但搜尋內容只會來自提示詞（量測結果與月齡）。建置時以 `INSTALL_AGY=false` 可略過安裝 agy。登入或設定金鑰後可先用 `docker compose -f docker/compose.yaml exec vlm python -m vlm._agy_smoke` 確認 agy 能正常回應。
+agy 在容器內被限制為唯讀：每次請求有獨立的工作資料夾，裡面只有這張照片；agy 只能讀取這個資料夾，讀不到其他請求的照片或登入憑證，也不能執行指令、寫檔或開啟網址（deny 規則）。目前版本的 agy 無法關閉內建的網路搜尋，但搜尋內容只會來自提示詞（量測結果與月齡）。agy 預設會把每次對話（含照片副本與完整提示詞）存在自己的資料夾；服務讓每次請求使用獨立的暫存 agy 資料夾，結束後連同照片一起刪除，啟動時也會清掉舊版本留下的紀錄，伺服器不保留家長的照片。建置時以 `INSTALL_AGY=false` 可略過安裝 agy。登入或設定金鑰後可先用 `docker compose -f docker/compose.yaml exec vlm python -m vlm._agy_smoke` 確認 agy 能正常回應。
 
 **速度參考**（Qwen2.5-VL-3B，一次建議）：GPU（4-bit）約 13–15 秒；CPU（32 核）約 5 分鐘。
 

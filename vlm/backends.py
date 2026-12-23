@@ -122,10 +122,21 @@ class AgyBackend:
     under ~/agy-ws (not /tmp, which agy treats as readable), so one request cannot read another's
     photo; ~/.gemini (the sign-in token) is outside every workspace and agy protects it as well.
     (agy 1.5.30 cannot switch off its built-in web search; a query could only carry the prompt.)
+
+    agy saves every conversation under ~/.gemini, including a copy of the photo and the full prompt,
+    and `agy conversations clean` leaves the photo and transcript behind. So each request runs with
+    its own throw-away HOME (a copy of the sign-in token and settings) that is deleted with the
+    workspace afterwards: no photo or prompt outlives the request. History left by older versions
+    is purged at startup.
     """
     mode = "agy"
     SETTINGS = Path.home() / ".gemini" / "antigravity-cli" / "settings.json"
     WORKSPACES = Path.home() / "agy-ws"
+    # copied into each request's HOME: settings, sign-in token, and the onboarding flag
+    CARRY = ("settings.json", "antigravity-oauth-token-unified*", "cache/onboarding.json")
+    # conversation history agy writes (photos, transcripts, logs, summaries)
+    HISTORY = ("brain", "conversations", "implicit", "presence", "log", "conversation_summaries.db",
+               "jetbox_summaries_proto.pb", "cache/last_conversations.json")
 
     def __init__(self):
         self.bin = shutil.which(os.environ.get("AGY_BIN", "agy"))
@@ -135,7 +146,52 @@ class AgyBackend:
         self.loading = False
         self._login: tuple[float, bool] | None = None  # (checked_at, signed_in)
         self._login_lock = threading.Lock()
+        self._token_lock = threading.Lock()
         self._write_settings()
+        self.purge_history()
+
+    def purge_history(self) -> int:
+        """Delete conversation history (photos, prompts) in the real agy folder and stale workspaces."""
+        removed = 0
+        base = self.SETTINGS.parent
+        for rel in self.HISTORY:
+            p = base / rel
+            if p.is_dir():
+                shutil.rmtree(p, ignore_errors=True)
+                removed += 1
+            elif p.exists():
+                p.unlink(missing_ok=True)
+                removed += 1
+        if self.WORKSPACES.is_dir():
+            for p in self.WORKSPACES.iterdir():
+                shutil.rmtree(p, ignore_errors=True) if p.is_dir() else p.unlink(missing_ok=True)
+                removed += 1
+        return removed
+
+    def _prepare_home(self, home: Path) -> None:
+        """A minimal agy HOME for one request: settings + sign-in token copied from the real one."""
+        src, dst = self.SETTINGS.parent, home / ".gemini" / "antigravity-cli"
+        dst.mkdir(parents=True)
+        for pattern in self.CARRY:
+            for f in src.glob(pattern):
+                if f.is_file():
+                    (dst / f.relative_to(src)).parent.mkdir(parents=True, exist_ok=True)
+                    shutil.copy2(f, dst / f.relative_to(src))
+
+    def _keep_refreshed_token(self, home: Path) -> None:
+        """If agy refreshed the sign-in token during the request, keep the newer copy."""
+        src, real = home / ".gemini" / "antigravity-cli", self.SETTINGS.parent
+        with self._token_lock:
+            for f in src.glob("antigravity-oauth-token-unified*"):
+                target = real / f.name
+                try:
+                    if target.exists() and f.stat().st_mtime > target.stat().st_mtime \
+                            and f.read_bytes() != target.read_bytes():
+                        tmp = target.with_name(target.name + ".tmp")
+                        shutil.copy2(f, tmp)
+                        os.replace(tmp, target)
+                except OSError:
+                    pass
 
     @property
     def auth(self) -> str:
@@ -196,8 +252,11 @@ class AgyBackend:
         if err := self.error:
             raise AdviceError(err, 503)
         self.WORKSPACES.mkdir(mode=0o700, exist_ok=True)
-        with tempfile.TemporaryDirectory(prefix="req-", dir=self.WORKSPACES) as ws:
-            image.save(Path(ws) / "room.jpg", quality=90)
+        with tempfile.TemporaryDirectory(prefix="req-", dir=self.WORKSPACES) as req:
+            home, ws = Path(req) / "home", Path(req) / "ws"
+            self._prepare_home(home)
+            ws.mkdir()
+            image.save(ws / "room.jpg", quality=90)
             prompt = (f"{system}\n\n{user}\n\n"
                       "房間照片是目前資料夾中的 @room.jpg，請先讀取並查看這張圖片，再依上面的格式只輸出 JSON。")
             cmd = [self.bin, "-p", prompt, "--output-format", "json", "--print-timeout", f"{self.timeout}s"]
@@ -206,9 +265,12 @@ class AgyBackend:
             started = time.time()
             try:
                 proc = subprocess.run(cmd, cwd=ws, capture_output=True, text=True, timeout=self.timeout + 20,
-                                      env={**os.environ, "HOME": str(Path.home())})
+                                      env={**os.environ, "HOME": str(home)})
             except subprocess.TimeoutExpired as e:
                 raise AdviceError(f"Antigravity CLI 超過 {self.timeout} 秒沒有回應", 504) from e
+            finally:
+                self._keep_refreshed_token(home)
+        # leaving the block deletes the request's HOME and workspace: photo copy, transcript and logs
         if proc.returncode != 0:
             tail = (proc.stderr or proc.stdout or "").strip()[-300:]
             self._login = None  # a sign-in may have expired or been revoked: re-check next time
