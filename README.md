@@ -4,7 +4,7 @@
 模型推論在伺服器端 GPU 執行，手機瀏覽器只負責拍照與顯示結果。
 
 > **目前進度**：
-> - **房間評估**（`/api/room`）已在後端實作：YOLO-World 偵測物品、MobileSAM 切割，再逐件分析顏色。白平衡可選（`wb` 欄位，預設不校正，待光線實驗決定預設值）。
+> - **房間評估**（`/api/room`）已在後端實作：YOLO-World 偵測物品、MobileSAM 切割，再逐件分析顏色。白平衡可選（`wb` 欄位，預設不校正）。網頁還沒送出這個設定，所以目前的結果都沒有校正過；[黃光實驗](docs/technologies.md#73-黃光與門檻敏感度-eval_robustnesspy合成場景)顯示偏黃的光線會讓系統高估淡色物品的明顯程度，預設值待真實照片驗證後決定。
 > - **單一物件分析**（`/api/detect`、`/api/analyze`）已在後端實作：YOLO-World 找候選物件，點選或框選後用 MobileSAM 切出物件再分析顏色。連不到伺服器，或 `api` 容器還在啟動時，前端會自動切換成**示範模式**（右上角顯示「示範模式」），改由瀏覽器粗略估算。
 > - **寶寶視角**目前由瀏覽器計算（`/api/babyview` 尚未實作）。
 
@@ -400,11 +400,12 @@ final_project/
 │   ├── requirements.txt
 │   └── Caddyfile      HTTPS 與反向代理設定
 ├── app/               FastAPI 後端
-│   ├── main.py        API 路由（/api/health、/api/detect、/api/analyze、/api/room）
+│   ├── main.py        API 路由（/api/health、/api/detect、/api/outlines、/api/analyze、/api/room、/api/records*）
+│   ├── storage.py     伺服器端觀察紀錄（SQLite，預設停用）
 │   └── pipeline/      config.py（讀 stages.json）、color.py、analysis.py（單件分析）、
 │                      models.py（YOLO-World、MobileSAM）、room.py（房間評估）、
 │                      single.py（單一物件）
-│                      whitebalance.py（白平衡）
+│                      whitebalance.py（白平衡）、similarity.py（相似色比對與偏好統計）
 ├── vlm/               AI 佈置建議服務：server.py、backends.py（local／agy）、prompt.py
 ├── tests/             後端單元測試（不需 GPU）
 ├── tools/serve_web.py  不用 Docker 預覽前端的靜態伺服器（送 no-cache）
@@ -425,7 +426,7 @@ final_project/
 │   └── samples/       範例照片
 ├── docs/              目前進度（progress.md）、設計分析（app-design-analysis.md）、技術說明（technologies.md）
 ├── screenshots/       README 用的介面截圖（示範模式）
-├── experiments/       評估實驗程式（eda_labels.py：標註資料去重、重測信度、彩度門檻；eval_colorname.py：色名分類 rule vs LR vs kNN）
+├── experiments/       評估實驗程式（eda_labels.py：標註資料去重、重測信度、彩度門檻；eval_colorname.py：色名分類 rule vs LR vs kNN；eval_robustness.py：黃光、白平衡與門檻對結果的影響）
 └── data/              照片與標註（不進映像、不進版控）
 ```
 
