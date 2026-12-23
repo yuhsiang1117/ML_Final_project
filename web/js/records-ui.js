@@ -6,6 +6,7 @@
 // 5. Full observation archive & preference-analytics screen (`data-screen="records"`)
 
 import * as api from "./api.js";
+import { t } from "./i18n.js";
 import * as store from "./records-store.js";
 import { $, $$, VIS, el, formatAge, stageFor, toast } from "./ui.js";
 
@@ -178,7 +179,7 @@ export function initRecords({ state, show, getConfig }) {
     selectedResultCategory = "";
     const nameInput = $("#recItemName");
     if (nameInput) {
-      nameInput.value = state.selection?.label || "";
+      nameInput.value = t(state.selection?.label || "");
     }
     const custom = $("#recCustomCat");
     if (custom) custom.value = "";
@@ -437,7 +438,7 @@ export function initRecords({ state, show, getConfig }) {
       editBtn.addEventListener("click", () => { editingId = rec.id; renderRecordsScreen(); });
       const delBtn = el("button", { type: "button", class: "link small link-danger" }, "刪除");
       delBtn.addEventListener("click", async () => {
-        if (!confirm(`確定刪除「${rec.name || rec.category}」這筆觀察紀錄嗎？`)) return;
+        if (!confirm(t(`確定刪除「${rec.name || rec.category}」這筆觀察紀錄嗎？`))) return;
         await store.deleteRecord(rec.id);
         await refreshCount();
         await renderRecordsScreen();
@@ -479,7 +480,7 @@ export function initRecords({ state, show, getConfig }) {
 
   function renderEditCard(rec) {
     const nameIn = el("input", { type: "text", class: "field-input", value: rec.name || "", placeholder: "物件名稱" });
-    const catIn = el("input", { type: "text", class: "field-input", value: rec.category || "", placeholder: "分類（可自由輸入）", list: "catDatalist" });
+    const catIn = el("input", { type: "text", class: "field-input", value: t(rec.category || ""), placeholder: "分類（可自由輸入）", list: "catDatalist" });
     const noteIn = el("textarea", { class: "field-input", rows: "2", placeholder: "觀察筆記" }, rec.note || "");
     const saveBtn = el("button", { type: "button", class: "btn btn-primary btn-sm" }, "儲存修改");
     const cancelBtn = el("button", { type: "button", class: "btn btn-secondary btn-sm" }, "取消");
@@ -487,7 +488,7 @@ export function initRecords({ state, show, getConfig }) {
     saveBtn.addEventListener("click", async () => {
       await store.updateRecord(rec.id, {
         name: nameIn.value,
-        category: catIn.value || "未分類",
+        category: mergedCategories().find((c) => t(c) === catIn.value) || catIn.value || "未分類",
         note: noteIn.value,
       });
       editingId = null;
@@ -497,7 +498,7 @@ export function initRecords({ state, show, getConfig }) {
     });
     cancelBtn.addEventListener("click", () => { editingId = null; renderRecordsScreen(); });
 
-    const datalist = el("datalist", { id: "catDatalist" }, ...mergedCategories().map((c) => el("option", { value: c })));
+    const datalist = el("datalist", { id: "catDatalist" }, ...mergedCategories().map((c) => el("option", { value: t(c) })));
     return el("li", { class: "record-card record-card-edit" },
       datalist,
       el("div", { class: "edit-grid" },

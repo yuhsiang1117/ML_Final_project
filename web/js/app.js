@@ -1,9 +1,11 @@
+import "./i18n.js";
 import * as api from "./api.js";
 import { createBabyFrames, createBabyView } from "./babyview.js";
 import { initRoom } from "./room.js";
 import { initRecords } from "./records-ui.js";
 import { initHero, setScale } from "./hero.js";
 import { initAbout } from "./about.js";
+import { renderWhy } from "./explain.js";
 import { createOverlay, initFolds, loadAnime, reducedMotion, revealResult } from "./motion.js";
 import {
   $, $$, MAX_AGE, VIS, MARK, cssPx, el, formatAge, stageFor as stageForCfg, toast, storage, wait, loadImage, loadLabels, findOutline, toCanvas, findingItem,
@@ -471,21 +473,8 @@ async function runAnalyze() {
 
 /* ───────────────────────── single object: result ───────────────────────── */
 
-/** Main chroma on a 0–80 scale, with the low-chroma and vivid thresholds marked. */
-function renderMeter(c, T) {
-  const max = 80, m = $("#chromaMeter");
-  m.style.setProperty("--low", T.low_chroma / max);
-  m.style.setProperty("--vivid", T.vivid / max);
-  m.style.setProperty("--v", Math.min(c, max) / max);
-  $("#chromaValue").textContent = c.toFixed(0);
-  $("#tickLow").textContent = T.low_chroma;
-  $("#tickVivid").textContent = T.vivid;
-  m.setAttribute("aria-label", `主要彩度 ${c.toFixed(0)}（低於 ${T.low_chroma} 為低彩度，${T.vivid} 以上為高彩度）`);
-}
-
 function renderResult() {
   const r = state.result;
-  renderMeter(r.features.chroma_main, state.config.thresholds);
   renderColorStrip($("#colorStrip"), r.colors);
   renderFeatures(r);
   objCrop = cropObject();
@@ -502,7 +491,7 @@ function renderAge() {
   $("#resultHero").className = `result-hero verdict lvl-${level}`;
   $("#visAge").textContent = `對 ${formatAge(state.age)}（${st.label}）的孩子`;
   $("#visLevel span").textContent = VIS[level].label;
-  $("#visHint").textContent = VIS[level].hint;
+  renderWhy(st, r, level, state.config);
   renderFindings(st, r.conditions);
   renderStageStrip($("#stageStrip"), state.config.stages, r.visibility, st.id);
   renderColorList($("#colorList"), r.colors, state.age);
@@ -527,7 +516,7 @@ function renderFindings(stage, conditions) {
   const ul = $("#findings");
   ul.innerHTML = "";
   const list = state.config.rules.filter((r) => r.stage === stage.id && conditions.includes(r.condition));
-  list.forEach((f) => ul.append(findingItem(f)));
+  list.forEach((f) => ul.append(findingItem({ ...f, why: state.config.conditions[f.condition] })));
   if (!list.length) {
     const hasRules = state.config.rules.some((x) => x.stage === stage.id);
     ul.append(findingItem({

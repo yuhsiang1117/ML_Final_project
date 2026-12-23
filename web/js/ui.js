@@ -77,13 +77,14 @@ export function fillList(ul, items) {
   items.forEach((t) => ul.append(el("li", {}, t)));
 }
 
-/** A reminder card (rule from stages.json, or a room-level finding). */
-export function findingItem({ level = "info", title, text, source }) {
+/** A reminder card (rule from stages.json, or a room-level finding). `why`: what in the photo triggered it. */
+export function findingItem({ level = "info", title, text, source, why }) {
   const icon = el("span", { class: "icon", "aria-hidden": "true" });
   icon.innerHTML = `<svg class="lucide"><use href="icons.svg#${FINDING_ICON[level] || "info"}"/></svg>`;
   return el("li", { class: `finding ${level}` },
     icon,
-    el("div", {}, title && el("b", {}, title), text && el("p", {}, text), source && el("small", {}, `出處：${source}`)));
+    el("div", {}, title && el("b", {}, title), text && el("p", {}, text),
+      why && el("small", {}, `出現原因：${why}`), source && el("small", {}, `出處：${source}`)));
 }
 
 export function renderStageStrip(ol, stages, visibility, currentId) {

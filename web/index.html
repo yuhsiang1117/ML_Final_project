@@ -10,6 +10,14 @@
   <title>米色寶寶色彩篩選器</title>
   <link rel="stylesheet" href="css/style.css">
   <script>
+    // English is chosen: hide the page until js/i18n.js has swapped the text (or show it anyway if that never runs).
+    try {
+      if (localStorage.getItem("bbb.lang") === "en") {
+        document.documentElement.lang = "en";
+        document.documentElement.classList.add("lang-wait");
+        setTimeout(function () { document.documentElement.classList.remove("lang-wait"); }, 2500);
+      }
+    } catch (_) {}
     // Read before first paint: with motion allowed, the hero swatches start beige and hero.js colours them in.
     if (matchMedia("(prefers-reduced-motion: no-preference)").matches) {
       document.documentElement.classList.add("motion");
@@ -30,7 +38,7 @@
       try { retried = sessionStorage.getItem("boot-retry") === "1"; sessionStorage.setItem("boot-retry", "1"); } catch (_) {}
       if (!retried) return location.reload();
       var t = document.getElementById("toast");
-      if (t) { t.textContent = "網頁有檔案沒載入成功，請重新整理再試一次。"; t.classList.add("show"); }
+      if (t) { t.textContent = "網頁有檔案沒載入成功，請重新整理再試一次。 Some files did not load. Please refresh."; t.classList.add("show"); }
     }, true);
   </script>
   <script type="module" src="js/app.js"></script>
@@ -56,6 +64,7 @@
           <svg class="lucide" aria-hidden="true"><use href="icons.svg#notebook-pen"/></svg><span class="chip-text">觀察紀錄</span><span id="recordsCount" class="count-pill" hidden>0</span>
         </button>
         <button id="ageChip" class="chip" aria-haspopup="dialog" aria-label="修改寶寶月齡">6 個月</button>
+        <button id="langBtn" class="icon-btn" type="button" aria-label="Switch to English" title="English"><svg class="lucide" aria-hidden="true"><use href="icons.svg#languages"/></svg></button>
       </div>
     </div>
   </header>
@@ -478,16 +487,24 @@
           </section>
         </div>
 
+        </details>
+
         <div class="arch">
           <h3 class="method-sub">系統架構</h3>
-          <ol class="arch-line">
-            <li><b>手機瀏覽器</b><small>拍照、顯示結果、算寶寶視角</small></li>
-            <li><b>Caddy</b><small>HTTPS、靜態網頁、轉送 /api</small></li>
-            <li><b>FastAPI</b><small>Docker，本機 RTX 4050</small></li>
-          </ol>
-          <p class="arch-note">照片只在記憶體中處理，伺服器不留存。連不到伺服器時，網頁改用示範模式，在瀏覽器裡估算。</p>
+          <p class="arch-lede">照片送出去，顏色傳回來。伺服器不留照片。</p>
+          <div class="route">
+            <svg class="wide" viewBox="0 0 800 312" aria-hidden="true"><path d="M60 134H390C560 134 550 54 720 54"/><path class="ask" d="M390 134C560 134 550 214 720 214"/></svg>
+            <svg class="tall" viewBox="0 0 280 470" aria-hidden="true"><path d="M140 46V206C140 300 62 270 62 366"/><path class="ask" d="M140 206C140 300 218 270 218 366"/></svg>
+            <img class="parcel parcel-photo" src="samples/colorful.jpg" alt="" loading="lazy">
+            <span class="parcel parcel-colors" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+            <ul>
+              <li class="stop s-phone"><span class="tile"><span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span></span><b>手機</b><small>拍照、看結果</small></li>
+              <li class="stop s-gate"><span class="tile"><svg class="logo" aria-hidden="true"><use href="icons.svg#logo-caddy"/></svg></span><b>Caddy</b><small>加密大門</small></li>
+              <li class="stop s-api"><span class="tile"><svg class="logo" aria-hidden="true"><use href="icons.svg#logo-fastapi"/></svg></span><b>顏色分析</b><small>FastAPI</small></li>
+              <li class="stop s-ai"><span class="tile"><svg class="logo" aria-hidden="true"><use href="icons.svg#logo-qwen"/></svg></span><b>AI 建議</b><small>Qwen，按了才用</small></li>
+            </ul>
+          </div>
         </div>
-        </details>
       </section>
 
           <details class="disclosure tips">
@@ -564,23 +581,35 @@
           <div class="vis">
             <span class="vis-age" id="visAge"></span>
             <strong class="vis-level" id="visLevel"><i class="vis-dot" aria-hidden="true"></i><span></span></strong>
-            <span class="vis-hint" id="visHint"></span>
-            <div class="meter" id="chromaMeter" role="img">
-              <div class="meter-head"><span>主要彩度</span><b id="chromaValue">–</b></div>
-              <div class="meter-bar"><i class="meter-pin"></i></div>
-              <div class="meter-ticks" aria-hidden="true"><span class="t-low" id="tickLow">20</span><span class="t-vivid" id="tickVivid">40</span></div>
-            </div>
+            <p class="vis-why" id="visWhy"></p>
+            <section class="why" aria-labelledby="reasonTitle">
+              <h2 id="reasonTitle"></h2>
+              <p id="whyRule"></p>
+              <div class="check-key" aria-hidden="true"><span><i class="pin pin-raw"></i>照片量到的</span><span><i class="pin"></i><span id="whyBaby"></span></span></div>
+              <ul class="checks">
+                <li class="check" id="check-color">
+                  <div class="check-head"><b>顏色鮮不鮮豔</b><span class="check-used">以這項為準</span><span class="check-level"></span></div>
+                  <div class="check-bar" aria-hidden="true"><i></i><i></i><i></i><span class="pin pin-raw"></span><span class="pin"></span></div>
+                </li>
+                <li class="check" id="check-light">
+                  <div class="check-head"><b>和背景的明暗差別</b><span class="check-used">以這項為準</span><span class="check-level"></span></div>
+                  <div class="check-bar" aria-hidden="true"><i></i><i></i><i></i><span class="pin pin-raw"></span><span class="pin"></span></div>
+                </li>
+              </ul>
+              <div class="check-scale" aria-hidden="true"><span>不太明顯</span><span>普通</span><span>明顯</span></div>
+            </section>
             <ul class="findings" id="findings"></ul>
           </div>
         </div>
 
         <section class="stage-timeline" aria-labelledby="stripTitle">
           <div class="timeline-head">
-            <h2 id="stripTitle">各月齡的明顯程度</h2>
+            <h2 id="stripTitle">月齡怎麼影響結果</h2>
             <div class="legend" aria-hidden="true">
               <span class="lvl-high"><i></i>明顯</span><span class="lvl-mid"><i></i>普通</span><span class="lvl-low"><i></i>不太明顯</span>
             </div>
           </div>
+          <p class="age-effect"><b id="ageEffect"></b> 量到的顏色不會變，變的是寶寶的視覺能力。</p>
           <ol class="stage-strip" id="stageStrip"></ol>
         </section>
       </div>
@@ -679,7 +708,9 @@
       </details>
 
       <details class="result-sec disclosure metrics-sec">
-        <summary><span class="band-title">色彩指標</span></summary>
+        <summary><span class="band-title">詳細數字和算法</span></summary>
+        <ol class="calc-steps" id="howSteps"></ol>
+        <p class="muted small">這個結果來自固定的規則，不是 AI 模型的預測。規則依幼教系整理的研究資料設計，門檻數字還在等幼教系確認。</p>
         <ul class="metrics" id="featureTable" aria-label="色彩指標與門檻"></ul>
         <p class="muted small" id="featureNote"></p>
       </details>

@@ -128,23 +128,44 @@ export function babyParams(table, month) {
   return table[table.length - 1];
 }
 
-const LEVELS = ["low", "mid", "high"];
+export const LEVELS = ["low", "mid", "high"];
 
 const areaWhere = (colors, pred) => colors.filter(pred).reduce((s, cl) => s + cl.ratio, 0);
 
+/** Lowest value of each check that counts as [mid, high]; same numbers as stage_visibility in app/pipeline/analysis.py. */
+export const COLOR_CUTS = [8, 25];
+export const LIGHT_CUTS = [1.8, 3];
+const MIN_SHARE = 0.2;
+
+export const levelOf = (value, [mid, high]) => LEVELS[value >= high ? 2 : value >= mid ? 1 : 0];
+
+/** The highest value that at least a fifth of the object's area reaches. */
+function reached(colors, valueOf) {
+  const values = colors.map(valueOf);
+  return Math.max(0, ...values.filter((v) => areaWhere(colors, (cl) => valueOf(cl) >= v) >= MIN_SHARE));
+}
+
 /**
- * How noticeable the object is for a stage. Research: infants need saturated colour over a
- * large enough area, so we ask what share of the object keeps enough chroma after the stage's
- * colour-vision limits (scaling of a* and b*, chroma threshold); luminance contrast can also carry it.
+ * The two checks behind the visibility level, as measured (`raw`) and after the stage's limits (`value`).
+ * Research: infants need saturated colour over a large enough area, so the colour check scales a* and b*
+ * and subtracts a chroma threshold; luminance contrast can also carry the object.
  */
-function visibilityFor(stage, colors, cr, table) {
+export function visibilityChecks(stage, colors, cr, table) {
   const p = babyParams(table, stage.min);
-  const eff = ({ lab: [, a, b] }) => Math.hypot(a * p.a_scale, b * p.b_scale) - p.chroma_threshold;
-  const crEff = 1 + (cr - 1) * p.contrast;
-  const byChroma = areaWhere(colors, (cl) => eff(cl) >= 25) >= 0.2 ? 2
-    : areaWhere(colors, (cl) => eff(cl) >= 8) >= 0.2 ? 1 : 0;
-  const byLum = crEff >= 3 ? 2 : crEff >= 1.8 ? 1 : 0;
-  return LEVELS[Math.max(byChroma, byLum)];
+  return {
+    color: {
+      raw: reached(colors, ({ lab: [, a, b] }) => Math.hypot(a, b)),
+      value: reached(colors, ({ lab: [, a, b] }) => Math.hypot(a * p.a_scale, b * p.b_scale) - p.chroma_threshold),
+    },
+    light: { raw: cr, value: 1 + (cr - 1) * p.contrast },
+  };
+}
+
+/** How noticeable the object is for a stage: the better of the two checks. */
+function visibilityFor(stage, colors, cr, table) {
+  const { color, light } = visibilityChecks(stage, colors, cr, table);
+  const levels = [levelOf(color.value, COLOR_CUTS), levelOf(light.value, LIGHT_CUTS)];
+  return LEVELS[Math.max(...levels.map((l) => LEVELS.indexOf(l)))];
 }
 
 /** @returns a result in the same shape the real /api/analyze returns (see api.js). */
