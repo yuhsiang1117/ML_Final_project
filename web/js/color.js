@@ -89,10 +89,10 @@ export function deltaE2000([L1, a1, b1], [L2, a2, b2]) {
 }
 
 /**
- * Colour name using the client's 14-class label set
- * (紅 橙 黃 綠 藍 紫 粉紅 棕 米色 黑 白 灰 …), so app wording matches the annotations.
+ * Fixed LCh regions with the client's 14-class label set (紅 橙 黃 綠 藍 紫 粉紅 棕 米色 黑 白 灰 …).
+ * Names the clean colours we suggest; photo colours use colorName.
  */
-export function colorName([L, a, b]) {
+export function colorNameRule([L, a, b]) {
   const C = chroma(a, b), h = hue(a, b);
   if (C < 6) return L > 85 ? "白" : L > 30 ? "灰" : "黑";
   if (C < 20 && h >= 50 && h < 100 && L >= 60) return "米色";
@@ -103,6 +103,24 @@ export function colorName([L, a, b]) {
   if (h < 200) return "綠";
   if (h < 290) return "藍";
   return L > 65 && C < 40 ? "粉紅" : "紫";
+}
+
+let nameModel = null;
+
+/** Load the colour-name weights (written by experiments/colorname_model.py, shared with the server). */
+export async function loadNameModel() {
+  nameModel ??= await fetch("data/color_names.json").then((r) => (r.ok ? r.json() : null)).catch(() => null);
+}
+
+/** Everyday name of a colour measured in a photo: logistic regression, same as color.py's color_name. */
+export function colorName(lab) {
+  if (!nameModel) return colorNameRule(lab);
+  const C = chroma(lab[1], lab[2]), h = Math.atan2(lab[2], lab[1]), L = lab[0] / 100, w = C / (C + 8);
+  const x = [L, L * L, C / 100, Math.min(C, 20) / 20,
+    ...[1, 2, 3].flatMap((k) => [w * Math.cos(k * h), w * Math.sin(k * h)]),
+    L * w * Math.cos(h), L * w * Math.sin(h), (L * C) / 100];
+  const score = nameModel.coef.map((row, i) => row.reduce((s, v, j) => s + v * x[j], nameModel.intercept[i]));
+  return nameModel.names[score.indexOf(Math.max(...score))];
 }
 
 /** Infant colour category (Skelton et al., 2022: blue, red, yellow, green, purple) or null. */

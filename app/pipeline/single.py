@@ -8,7 +8,7 @@ from skimage.color import rgb2lab
 
 from . import models
 from .analysis import analyze_region
-from .color import chroma, color_name, hue, image_lab, lch_to_hex, to_linear
+from .color import chroma, color_name_rule, hue, image_lab, lch_to_hex, to_linear
 from .room import _keep_detection, _png_b64, _resize
 
 MIN_MASK_PX = 50
@@ -85,7 +85,7 @@ def suggestions(colors: list[dict], age: int) -> list[dict]:
     out = []
     for h in hues:
         hex_ = lch_to_hex(82 if 75 < h < 115 else 52, 70, h)
-        out.append({"hex": hex_, "name": color_name(_hex_lab(hex_))})
+        out.append({"hex": hex_, "name": color_name_rule(_hex_lab(hex_))})
     if age <= 3:
         out.insert(0, {"hex": "#111111", "name": "黑白對比", "pattern": True})
     return out

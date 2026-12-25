@@ -28,7 +28,7 @@
 
 <img src="screenshots/method-data.jpg" alt="資料與學習模型：85 張標註照片、約 50 張不重複影像、14 類色名、ROC AUC 0.88，以及三種模型評估" width="360">
 
-**色名分類器的訓練流程**：再往下用五張圖走一遍 [experiments/eval_colorname.py](experiments/eval_colorname.py)：重複照片合併成 50 組、各色名的標籤次數、43 維 LCh 特徵、三種分類器和 GroupKFold(5)。特徵長條是瀏覽器用兩張範例照片即時算的；分類器那張用示意資料，但 logistic regression 的界線是用梯度下降實際訓練出來的，kNN 也是實際投票。色名分類的結果還沒跑出來，評估指標先顯示「待跑」。
+**色名分類器的訓練流程**：再往下用五張圖走一遍 [experiments/eval_colorname.py](experiments/eval_colorname.py)：重複照片合併成 50 組、各色名的標籤次數、43 維 LCh 特徵、三種分類器和 GroupKFold(5)。特徵長條是瀏覽器用兩張範例照片即時算的；分類器那張用示意資料，但 logistic regression 的界線是用梯度下降實際訓練出來的，kNN 也是實際投票。頁面列出這 50 組照片的結果；App 實際採用的模型以更多資料訓練，見〈色名分類〉。
 
 <img src="screenshots/train.jpg" alt="訓練流程前三步：85 張照片合併成 50 組、各色名標籤次數與 macro-F1 的 5 次門檻、米色範例照片算出的 43 維特徵" width="360">
 
@@ -300,6 +300,91 @@ agy 在容器內被限制為唯讀：每次請求有獨立的工作資料夾，�
 
 **速度參考**（Qwen2.5-VL-3B，一次建議）：GPU（4-bit）約 13–15 秒；CPU（32 核）約 5 分鐘。
 
+### 育兒問答（RAG，`vlm` 服務）
+
+家長用自己的話提問，系統先從幼教系整理的研究資料（[docs/project背景.md](docs/project背景.md)）找出相關段落，再只根據這些段落回答並附上出處；資料裡沒有的就直接說不知道。
+
+1. **切段**（[vlm/corpus.py](vlm/corpus.py)）：依文件的標題、條列和表格切成 43 段，每段帶著月齡和出處。文件改了會自動重建索引。提案裡「非常負面的影響」的說法，以及和視力表互相矛盾的英文階段表，刻意不收進來。
+2. **檢索**（[vlm/rag.py](vlm/rag.py)）：關鍵字（BM25）、語意（`bge-small-zh-v1.5`，92 MB，在 CPU 上一次約 20 毫秒）和月齡三種線索合併排序，取前 8 段。「米色、莫蘭迪」這類日常用語會對應到資料裡的「低彩度」。
+3. **回答**（[vlm/qa.py](vlm/qa.py)）：
+   - `local` 模式：3B 小模型即使拿到正確段落也會寫錯（曾把「新生兒並非只能看見黑白」說成相反的意思），所以只讓它**挑句子**，畫面顯示的是研究資料的原文。
+   - `agy` 模式：Gemini 可以改寫，但每一句都要附上原文片段；程式核對片段真的存在、數字有根據、沒有和研究相反，不符合就刪掉那一句。
+   - 就醫提醒、嬰兒床睡眠安全、淡色物品不必丟掉，這三種提醒由人寫好，不經過模型。
+
+| 參數 | 預設 | 說明 |
+|------|------|------|
+| `RAG_EMBED_MODEL` | `BAAI/bge-small-zh-v1.5` | 把文字轉成向量的模型；設成空白就只用關鍵字檢索。第一次啟動會下載，下載失敗時也會先用關鍵字檢索 |
+| `AGY_QA_EFFORT` | `low` | `agy` 模式回答問題時的思考程度。`low` 約 5 秒一題，不設定（agy 預設）約 17–35 秒 |
+
+**Gemini 額度**：`agy` 以 Google 帳號登入時有每週上限，用完後所有 AI 功能都會停到額度重置（`agy usage` 可查）。實測約 60 次請求就用完，所以不要對 `agy` 模式跑評估程式；公開展示建議用 `local` 模式。
+
+**評估**（48 題，一半用來調整，下表是沒參與調整的另一半；方括號是 95% 信賴區間）：
+
+| 檢索方法 | recall@1 | recall@8 | MRR@8 |
+|------|------|------|------|
+| 只用關鍵字 | 0.24 [0.06, 0.41] | 0.71 [0.47, 0.88] | 0.42 [0.24, 0.62] |
+| 只用語意 | 0.53 [0.29, 0.76] | 0.82 [0.65, 1.00] | 0.62 [0.43, 0.82] |
+| 關鍵字＋語意＋月齡＋詞彙對應 | 0.71 [0.47, 0.88] | 0.82 [0.65, 1.00] | 0.75 [0.55, 0.91] |
+
+整體測試（`local` 模式）：17 題有答案的都有回答，其中 13 題引用到正確段落；7 題不相關的全部拒答；每題約 1.5 秒（RTX 4050）或 0.4 秒（RTX 4090）。`agy` 模式只跑完調整用的一半：17 題都引用到正確段落、7 題全部拒答。題目是開發者自己寫的，數量也少，還需要幼教系審題。換成大 5–24 倍的模型（multilingual-e5-small、bge-m3）在這批題目上沒有比較好。
+
+```bash
+# 檢索（在 vlm 映像裡執行）
+docker compose -f docker/compose.yaml run --rm --no-deps -v "$PWD:/repo:ro" -w /repo -e CUDA_VISIBLE_DEVICES= vlm python -m experiments.eval_rag BAAI/bge-small-zh-v1.5
+# 整體（服務啟動後，在主機上執行）
+python3 -m experiments.eval_qa
+```
+
+也試過用 NLI 模型（mDeBERTa）自動檢查「段落支不支持這句話」，但 10 句正確的會誤刪 6 句，還放過 1 句錯的，所以沒有採用（[experiments/eval_faithfulness.py](experiments/eval_faithfulness.py)）。
+
+### 物件偵測：米色房間為什麼容易漏找
+
+用 Open Images 驗證集的玩具（534 件、270 張照片）量測 App 的偵測器：低彩度玩具找到 52%，高彩度 74%。但這個差距混了別的原因（低彩度的多半是灰色模型、機器人），所以再做一個控制實驗：拿 241 件鮮豔玩具，形狀不變，只改顏色和明暗。
+
+| 照片 | 原本的偵測 | 現在（原圖＋增強對比各找一次） |
+|------|------|------|
+| 原本鮮豔 | 74% [66, 81] | 78% [71, 85] |
+| 只有物品變米色 | 71% [64, 77] | 74% [68, 80] |
+| 整張變米色 | 66% [58, 73] | 71% [64, 78] |
+| 整張變米色，明暗對比也低（奶油色房間） | 53% [45, 61] | **68% [61, 76]** |
+
+單獨換顏色影響不大，**顏色淡又缺少明暗對比時才會大量漏找**。所以偵測時多看一次增強過對比的照片（[app/pipeline/models.py](app/pipeline/models.py) 的 `enhance`），約多花 40 毫秒、每張多 1 個框左右；量顏色時仍然用原圖。團隊自己的 85 張照片裡，完全找不到物品的從 8 張降到 4 張。
+
+限制：增強方法是邊看這批照片的結果邊調整的，沒有另外保留照片做最後測試，所以 68% 可能偏樂觀；這些照片以公仔、模型為主，不是嬰兒玩具；米色版本是改色模擬，還需要用真正的淡色玩具照片驗證。照片為 CC BY 2.0，只下載到 `data/`，不進版控。
+
+```bash
+python3 experiments/fetch_open_images_toys.py
+docker compose -f docker/compose.yaml exec api python -m experiments.eval_detection_chroma    # 找到率與彩度
+docker compose -f docker/compose.yaml exec api python -m experiments.eval_detection_recolor   # 控制實驗，約 10 分鐘
+```
+
+### 色名分類：規則與學習模型
+
+App 用 logistic regression 替每塊主色命名（`app/pipeline/color.py` 的 `color_name`），輸入一個 CIELAB 顏色，權重在 [web/data/color_names.json](web/data/color_names.json)，後端和瀏覽器示範模式共用。原本的固定色區規則保留為 `color_name_rule`，當作實驗的基準，也用來替「建議搭配的顏色」命名。色名只影響顯示和 AI 建議的輸入，低彩度、明顯程度和提醒仍由量測值決定。
+
+在 550 件 Open Images 物品（每張照片一件）上做 5 折交叉驗證，並用這 550 件訓練、在團隊人工標註的 50 張照片上測試，macro-F1：
+
+| 方法 | 交叉驗證 | 團隊 50 張 |
+|------|------|------|
+| 每塊主色：固定規則（原本） | 0.54 | 0.54 |
+| **每塊主色：logistic regression（採用）** | **0.65** | **0.68** |
+| 整件物品：logistic regression | 0.58 | 0.63 |
+| 整件物品：kNN | 0.45 | 0.54 |
+| 整件物品：random forest | 0.51 | 0.49 |
+
+採用的模型比規則高 0.10 [0.08, 0.13]，在團隊照片上高 0.14 [0.05, 0.23]。已知的代價：陰影中的米色或灰色表面有時會被叫成白色。
+
+色名是 AI 助理（Claude）看圖標的，不是人工標註；和團隊標註的平均 Jaccard 是 0.71（團隊自己標兩次是 0.85），正式使用前需要由人抽查。
+
+```bash
+python3 experiments/fetch_open_images_objects.py   # 先跑過 fetch_open_images_toys.py
+docker compose -f docker/compose.yaml exec api python -m experiments.label_colors
+docker compose -f docker/compose.yaml exec -e PYTHONPATH=/workspace:/workspace/experiments api python -m experiments.eval_colorname_large   # 整件物品的模型，約 15 分鐘
+docker compose -f docker/compose.yaml exec -T api python -m experiments.colorname_model           # App 用的模型：評估，約 2 分鐘
+docker compose -f docker/compose.yaml exec -T api python -m experiments.colorname_model --train   # 重新訓練並寫出權重，約 30 秒
+docker compose -f docker/compose.yaml restart api                                                 # 載入新權重
+```
+
 ### API
 
 | 方法 | 路徑 | 狀態 | 說明 |
@@ -312,6 +397,7 @@ agy 在容器內被限制為唯讀：每次請求有獨立的工作資料夾，�
 | POST | `/api/babyview` | 🚧 開發中 | 照片 + 月齡 → 寶寶視角模擬影像 |
 | GET | `/api/advice/health` | ✅ 可用 | AI 建議服務的模式、模型與是否就緒（`vlm` 服務） |
 | POST | `/api/advice` | ✅ 可用 | 房間照片 + 分析結果摘要 → 佈置建議與親子遊戲（`vlm` 服務） |
+| POST | `/api/advice/ask` | ✅ 可用 | 育兒問答：`{question, age_months}` → 答案、出處與提醒（`vlm` 服務） |
 | POST | `/api/advice/object` | ✅ 可用 | 單件照片 + 量測結果 + 規則 + 相似色過往紀錄 → 白話解說與互動建議（`vlm` 服務） |
 | GET / POST | `/api/records` | ⏸ 預設停用 | 伺服器端觀察紀錄（SQLite `data/records.db`）。網頁版的紀錄只存在各自手機的瀏覽器裡；這組 API 沒有帳號機制，所有人會共用同一份資料，只在本機開發時以 `RECORDS_API=1` 開啟 |
 | PATCH / DELETE | `/api/records/{id}` | ⏸ 預設停用 | 編輯或刪除伺服器端觀察紀錄（同上） |
@@ -420,12 +506,15 @@ final_project/
 │   ├── js/mock-room.js  示範模式的房間評估（依顏色切出色塊）
 │   ├── js/about.js    說明視窗的相容處理、專案說明的捲動動畫
 │   ├── js/train.js    訓練流程的五張圖：重複分組、標籤分布、43 維特徵、三種分類器、GroupKFold
+│   ├── js/ask.js      育兒問答畫面
 │   ├── js/color.js    sRGB ⇄ CIELAB、色名
+│   ├── data/color_names.json  色名模型的權重（由 experiments/colorname_model.py 產生）
 │   ├── data/stages.json  年齡分段、提醒規則、門檻、發展里程、寶寶視角參數（整理自研究資料）
 │   └── samples/       範例照片
 ├── docs/              目前進度（progress.md）、設計分析（app-design-analysis.md）、技術說明（technologies.md）
+│   └── paper/         期末論文（paper.html）、流程圖（diagrams.py）、實驗圖表（charts.py）；執行 build.sh 產生 PDF
 ├── screenshots/       README 用的介面截圖（示範模式）
-├── experiments/       評估實驗程式（eda_labels.py：標註資料去重、重測信度、彩度門檻；eval_colorname.py：色名分類 rule vs LR vs kNN）
+├── experiments/       評估實驗程式（eda_labels.py：標註資料去重、重測信度、彩度門檻；eval_colorname.py：色名分類 rule vs LR vs kNN（團隊 50 張）；eval_colorname_large.py：同一實驗放大到 550 件 Open Images 物品，標註在 color_labels.csv（AI 標註）；colorname_model.py：訓練並評估 App 採用的色名模型；eval_rag.py、eval_qa.py：育兒問答的檢索與整體評估；eval_detection_*.py：淡色玩具的漏找率與改善）
 └── data/              照片與標註（不進映像、不進版控）
 ```
 

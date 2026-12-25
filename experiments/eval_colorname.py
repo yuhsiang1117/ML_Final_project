@@ -3,8 +3,8 @@
 任務：輸入一張照片，預測標註者給它的色名集合（幼教系的 14 類多標籤）。
 
 三種方法取同一塊像素，差別只在分類器：
-  * rule   – 用 k-means 取區域內的主色，每個主色以 app.pipeline.color.color_name 命名
-             （app 目前用的規則），不需要訓練。
+  * rule   – 用 k-means 取區域內的主色，每個主色以 app.pipeline.color.color_name_rule 命名
+             （app 原本用的規則），不需要訓練。
   * logreg – 每個顏色各一個 logistic regression，特徵是區域的 LCh 直方圖。
   * knn    – k 最近鄰，在標準化後的直方圖上算歐氏距離，多標籤輸出。
 
@@ -42,7 +42,7 @@ from sklearn.preprocessing import StandardScaler
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "experiments"))
-from app.pipeline.color import color_name  # noqa: E402
+from app.pipeline.color import color_name_rule  # noqa: E402
 from eda_labels import open_oriented  # noqa: E402
 
 COLORS = ["白", "灰", "黑", "米色", "棕", "紅", "粉紅", "橙", "黃", "綠", "藍", "紫", "其他"]
@@ -88,7 +88,7 @@ def lch_histogram(lab: np.ndarray) -> np.ndarray:
 def rule_names(lab: np.ndarray) -> set[str]:
     km = KMeans(K, n_init=3, random_state=0).fit(lab[::3])
     share = np.bincount(km.labels_, minlength=K) / len(km.labels_)
-    return {color_name(c) for c, s in zip(km.cluster_centers_, share) if s >= MIN_SHARE}
+    return {color_name_rule(c) for c, s in zip(km.cluster_centers_, share) if s >= MIN_SHARE}
 
 
 def dup_groups(labs: list[np.ndarray]) -> np.ndarray:

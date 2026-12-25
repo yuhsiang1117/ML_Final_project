@@ -1,5 +1,8 @@
 """Colour science helpers (mirrors web/js/color.js so browser demo and server agree)."""
+import json
 import math
+from functools import lru_cache
+from pathlib import Path
 
 import numpy as np
 from skimage.color import deltaE_ciede2000, lab2rgb, rgb2lab
@@ -51,8 +54,30 @@ def lch_to_hex(L: float, C: float, h_deg: float) -> str:
     return lab_to_hex([L, 0, 0])
 
 
+def color_features(lab) -> np.ndarray:
+    """Inputs of the colour-name model: lightness, chroma, and hue (which fades out as the colour turns gray)."""
+    L, a, b = (float(v) for v in lab)
+    C, h = math.hypot(a, b), math.atan2(b, a)
+    L, w = L / 100, C / (C + 8)
+    return np.array([L, L * L, C / 100, min(C, 20) / 20,
+                     *(w * f(k * h) for k in (1, 2, 3) for f in (math.cos, math.sin)),
+                     L * w * math.cos(h), L * w * math.sin(h), L * C / 100])
+
+
+@lru_cache(maxsize=1)
+def _name_model() -> tuple[list[str], np.ndarray, np.ndarray]:
+    m = json.loads((Path(__file__).resolve().parents[2] / "web/data/color_names.json").read_text(encoding="utf-8"))
+    return m["names"], np.array(m["coef"]), np.array(m["intercept"])
+
+
 def color_name(lab) -> str:
-    """Name in the client's 14-class label set (same rules as color.js)."""
+    """Everyday name of a colour measured in a photo: logistic regression trained by experiments/colorname_model.py."""
+    names, coef, intercept = _name_model()
+    return names[int(np.argmax(coef @ color_features(lab) + intercept))]
+
+
+def color_name_rule(lab) -> str:
+    """Fixed LCh regions: the experiments' baseline, and the names of the clean colours we suggest."""
     L, a, b = (float(v) for v in lab)
     C, h = math.hypot(a, b), math.degrees(math.atan2(b, a)) % 360
     if C < 6:

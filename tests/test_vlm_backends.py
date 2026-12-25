@@ -12,7 +12,7 @@ from unittest import mock
 
 from PIL import Image
 
-from vlm.backends import AgyBackend
+from vlm.backends import AdviceError, AgyBackend
 
 DENY = ["command(*)", "write_file(*)", "read_url(*)", "execute_url(*)", "mcp(*)"]
 
@@ -107,6 +107,19 @@ class AgyHistoryTests(unittest.TestCase):
         self.assertEqual(list(self.ws.iterdir()), [])
         self.assertEqual((self.real / "antigravity-oauth-token-unified").read_text(), "token")
         self.assertTrue((self.real / "settings.json").exists())
+
+    def test_quota_message_is_plain_and_reaches_the_parent(self):
+        fake = self.tmp / "agy"
+        fake.write_text('#!/bin/sh\necho \'AGY_ERROR: {"short_error":"RESOURCE_EXHAUSTED (code 429): Individual quota reached. Please upgrade your subscription"}\' >&2; exit 3\n')
+        with mock.patch.dict(os.environ, {"GEMINI_API_KEY": "k"}), self.assertRaises(AdviceError) as cm:
+            AgyBackend().generate(None, "system", "user")
+        self.assertIn("額度", str(cm.exception))
+        self.assertNotIn("subscription", str(cm.exception))
+        self.assertEqual(cm.exception.status, 503)  # Cloudflare hides 502 and 504 bodies
+
+    def test_text_question_puts_no_photo_in_the_workspace(self):
+        with self.assertRaisesRegex(AdviceError, "no photo"):  # what the fake says when room.jpg is missing
+            AgyBackend().generate(None, "system", "user")
 
     def test_request_leaves_no_photo_or_transcript(self):
         b = AgyBackend()

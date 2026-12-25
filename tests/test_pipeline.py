@@ -13,7 +13,7 @@ from skimage.color import rgb2lab
 
 from app.pipeline import room as room_mod
 from app.pipeline.analysis import analyze_region, babyview_params, dominant_colors
-from app.pipeline.color import (chroma, color_name, contrast_ratio, delta_e00, from_linear, image_lab,
+from app.pipeline.color import (chroma, color_name, color_name_rule, contrast_ratio, delta_e00, from_linear, image_lab,
                                 infant_category, relative_luminance, to_linear)
 from app.pipeline.config import load_config, stage_for
 from app.pipeline import single
@@ -70,6 +70,13 @@ class ColorTests(unittest.TestCase):
                  (240, 200, 210): "粉紅", (250, 250, 250): "白", (30, 30, 30): "黑", (150, 150, 150): "灰"}
         for rgb, name in cases.items():
             self.assertEqual(color_name(lab_of(rgb)), name, rgb)
+            self.assertEqual(color_name_rule(lab_of(rgb)), name, rgb)
+
+    def test_white_in_shade_is_not_called_gray(self):
+        # the fixed rule's most common mistake on photos (docs/paper §4.3)
+        shaded = lab_of((200, 198, 195))
+        self.assertEqual(color_name_rule(shaded), "灰")
+        self.assertEqual(color_name(shaded), "白")
 
     def test_infant_category_needs_chroma(self):
         self.assertEqual(infant_category(lab_of(RED)), "紅")
@@ -269,6 +276,19 @@ class WhiteBalanceTests(unittest.TestCase):
         self.assertEqual(plain["white_balance"]["method"], "none")
         gains = fixed["white_balance"]["gains"]
         self.assertGreater(gains[2], gains[0])
+
+
+class DetectionMergeTests(unittest.TestCase):
+    def test_more_confident_box_stays_and_photo_is_untouched(self):
+        from app.pipeline.models import enhance, merge_detections
+        first = [{"box": [0, 0, 10, 10], "label": "玩具", "score": 0.1}]
+        extra = [{"box": [1, 1, 10, 10], "label": "盒子", "score": 0.9}, {"box": [20, 20, 30, 30], "label": "球", "score": 0.2}]
+        out = merge_detections(first, extra, 20)
+        self.assertEqual([d["label"] for d in out], ["盒子", "球"])
+        self.assertEqual(len(merge_detections(first, extra, 1)), 1)
+        x = np.full((64, 64, 3), 200, np.uint8)
+        enhance(x)
+        self.assertTrue((x == 200).all())  # the photo that gets measured is untouched
 
 
 if __name__ == "__main__":

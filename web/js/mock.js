@@ -6,7 +6,7 @@
 
 import {
   rgbToLab, toLinear, chroma, hue, deltaE76, deltaE2000, relLuminance, contrastRatio,
-  labToHex, lchToHex, colorName, infantCategory, chromaLevel, isBlue, isYellow,
+  labToHex, lchToHex, colorName, colorNameRule, infantCategory, chromaLevel, isBlue, isYellow,
 } from "./color.js";
 
 function downscale(src, maxSide) {
@@ -108,7 +108,7 @@ function suggestColors(colors, age) {
   const L = (h) => (h > 75 && h < 115 ? 82 : 52);
   const out = hues.map((h) => {
     const hex = lchToHex(L(h), 70, h);
-    return { hex, name: colorName(rgbToLab(...hexToRgb(hex))) };
+    return { hex, name: colorNameRule(rgbToLab(...hexToRgb(hex))) };
   });
   if (age <= 3) out.unshift({ hex: "#111111", name: "黑白對比", pattern: true });
   return out;

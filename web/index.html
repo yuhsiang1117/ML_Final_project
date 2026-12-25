@@ -60,6 +60,9 @@
       </div>
       <div class="topbar-right">
         <button id="modeBadge" class="badge" hidden>示範模式</button>
+        <button class="chip chip-ask" type="button" data-go="ask" data-ask aria-label="育兒問答" hidden>
+          <svg class="lucide" aria-hidden="true"><use href="icons.svg#message-question"/></svg><span class="chip-text">問答</span>
+        </button>
         <button id="openRecordsBtn" class="chip chip-records" type="button" aria-label="開啟寶寶觀察紀錄">
           <svg class="lucide" aria-hidden="true"><use href="icons.svg#notebook-pen"/></svg><span class="chip-text">觀察紀錄</span><span id="recordsCount" class="count-pill" hidden>0</span>
         </button>
@@ -85,6 +88,12 @@
               <button type="button" class="intro-link" commandfor="bgDialog" command="show-modal">
                 <svg class="lucide" aria-hidden="true"><use href="icons.svg#info"/></svg>
                 <span>說明</span>
+              </button>
+            </li>
+            <li data-ask hidden>
+              <button type="button" class="intro-link" data-go="ask">
+                <svg class="lucide" aria-hidden="true"><use href="icons.svg#message-question"/></svg>
+                <span>育兒問答</span>
               </button>
             </li>
             <li>
@@ -304,7 +313,7 @@
             </div>
             <span class="flow-n">03</span>
             <h3>量測顏色</h3>
-            <p>轉成 CIELAB／LCh，取遮罩內第 80 百分位的 C* 當主要彩度。主色用 Lab k-means 找（k ≤ 6，ΔE00 &lt; 10 的合併，只留佔比 &gt; 5%），再算物件和外圍環帶的 ΔE00 與 WCAG 亮度對比。</p>
+            <p>轉成 CIELAB／LCh，取遮罩內第 80 百分位的 C* 當主要彩度。主色用 Lab k-means 找（k ≤ 6，ΔE00 &lt; 10 的合併，只留佔比 &gt; 5%），再算物件和外圍環帶的 ΔE00 與 WCAG 亮度對比。每塊主色的名稱由 logistic regression 判斷。</p>
             <ul class="flow-tags"><li>CIELAB</li><li>k-means</li><li>ΔE00</li></ul>
           </li>
           <li style="--i: 3; --k: var(--cat-blue)">
@@ -356,8 +365,8 @@
               <div class="model-fig kfold" aria-hidden="true">
                 <span style="--j: 0"><i></i><i></i></span><span style="--j: 1"><i></i><i></i><i></i></span><span style="--j: 2"><i></i><i></i></span><span style="--j: 3"><i></i><i></i></span><span style="--j: 4"><i></i><i></i><i></i></span>
               </div>
-              <h4>色名分類 <span class="tag">實驗進行中</span></h4>
-              <p>預測每張照片被標了哪些色名，比較固定色區規則、logistic regression 和 kNN。評估腳本已完成，結果還沒跑出來，完整的訓練流程在下面。</p>
+              <h4>色名分類 <span class="tag">已採用</span></h4>
+              <p>App 用 logistic regression 替每塊主色命名，以 550 件 Open Images 物品訓練，色名由 AI 標註。在幼教系標註的 50 張照片上，macro-F1 從固定規則的 0.54 提高到 0.68。</p>
             </article>
             <article class="model" style="--k: var(--cat-yellow)">
               <div class="model-fig thr" aria-hidden="true">
@@ -381,7 +390,7 @@
           <section class="train" aria-labelledby="trainTitle">
             <div class="train-head">
               <h4 id="trainTitle">色名分類器的訓練流程</h4>
-              <p>輸入一張照片，預測幼教系會替它標哪些色名。資料只有 85 張，每一步都在防止模型把看過的照片背下來，或只學會出現最多的顏色。</p>
+              <p>這是第一次實驗：輸入一張照片，預測幼教系會替它標哪些色名。資料只有 85 張，每一步都在防止模型把看過的照片背下來，或只學會出現最多的顏色。</p>
             </div>
 
             <ol class="tsteps">
@@ -452,7 +461,7 @@
                 <div class="tstep-text">
                   <span class="tstep-n">04</span>
                   <h5>三種分類器</h5>
-                  <p>規則法用 app 的固定色區，替 k-means 找到的主色命名，不需要訓練。另外兩種用上一步的 43 維特徵：logistic regression 替每個顏色各學一條界線，判斷有沒有這個顏色；kNN 找特徵最接近的 5 張照片投票，越近的票越重。</p>
+                  <p>規則法用固定色區，替 k-means 找到的主色命名，不需要訓練。另外兩種用上一步的 43 維特徵：logistic regression 替每個顏色各學一條界線，判斷有沒有這個顏色；kNN 找特徵最接近的 5 張照片投票，越近的票越重。</p>
                   <fieldset class="seg" data-ctl="model">
                     <legend class="visually-hidden">分類器</legend>
                     <label><input type="radio" name="trainModel" value="rule" checked><span>規則</span></label>
@@ -471,15 +480,15 @@
                 <div class="tstep-text">
                   <span class="tstep-n">05</span>
                   <h5>分組交叉驗證</h5>
-                  <p>GroupKFold(5) 把 50 組分成 5 折，每折 10 組、17 張。每一輪拿一折當測試、其餘四折訓練，5 輪後每張照片都恰好被預測一次，再算各色 F1、macro-F1 和平均 Jaccard。95% 信賴區間以組為單位重抽 2000 次。評估腳本已完成，結果還沒跑出來。</p>
+                  <p>GroupKFold(5) 把 50 組分成 5 折，每折 10 組、17 張。每一輪拿一折當測試、其餘四折訓練，5 輪後每張照片都恰好被預測一次，再算各色 F1、macro-F1 和平均 Jaccard。95% 信賴區間以組為單位重抽 2000 次。三種方法分不出高下，所以我們把資料增加到 550 件，並改成替每塊主色命名，logistic regression 才明顯勝過規則。</p>
                 </div>
                 <figure class="tfig">
                   <figcaption class="tfig-bar"><span>GroupKFold(5)</span><i></i><button type="button" class="cv-play" hidden>暫停</button></figcaption>
                   <div class="cv" data-fig="cv" aria-hidden="true"></div>
                   <dl class="cv-out">
-                    <div><dt>各色 F1</dt><dd>待跑</dd></div>
-                    <div><dt>macro-F1</dt><dd>待跑</dd></div>
-                    <div><dt>95% 信賴區間</dt><dd>待跑</dd></div>
+                    <div><dt>規則 macro-F1</dt><dd>0.53</dd></div>
+                    <div><dt>Logistic macro-F1</dt><dd>0.51</dd></div>
+                    <div><dt>kNN macro-F1</dt><dd>0.52</dd></div>
                   </dl>
                 </figure>
               </li>
@@ -715,6 +724,8 @@
         <p class="muted small" id="featureNote"></p>
       </details>
 
+      <p class="ask-more" data-ask hidden><button type="button" class="link" data-go="ask">對寶寶的視力或顏色有疑問？問問看</button></p>
+
       <p class="disclaimer">本工具提供色彩參考，不是醫療或發展評估。低彩度不代表孩子看不到這個顏色，只是較不容易成為明顯的視覺線索。寶寶視角是依研究資料推估的示意，非醫學檢測。若對孩子的視力有疑慮，請諮詢兒科或眼科醫師。</p>
 
       <div class="bottom-bar">
@@ -822,11 +833,48 @@
         </div>
       </div>
 
+      <p class="ask-more" data-ask hidden><button type="button" class="link" data-go="ask">對寶寶的視力或顏色有疑問？問問看</button></p>
+
       <p class="disclaimer">物品由 AI 自動偵測與切割，可能有遺漏或切得不完整，顏色量測也還沒做白平衡校正。本工具提供色彩參考，不是醫療或發展評估。</p>
 
       <div class="bottom-bar">
         <button class="btn btn-primary" id="roomRescan" aria-label="再拍一間"><svg class="lucide" aria-hidden="true"><use href="icons.svg#camera"/></svg><span class="btn-text">再拍一間</span></button>
       </div>
+    </section>
+
+    <!-- ───────────── 育兒問答 ───────────── -->
+    <section class="screen screen-ask" data-screen="ask" hidden>
+      <div class="screen-head">
+        <p class="eyebrow">育兒問答</p>
+        <h2 class="screen-title">寶寶看到什麼？問問看</h2>
+        <p class="muted">只根據幼教系整理的研究資料回答，每一句都附出處。資料裡沒有的，會直接說不知道。</p>
+      </div>
+
+      <form id="askForm" class="ask-form">
+        <label for="askInput"><span>想問什麼？</span> <span id="askAge" class="tag"></span></label>
+        <div class="ask-row">
+          <input id="askInput" class="field-input" type="text" maxlength="200" autocomplete="off" enterkeyhint="send" placeholder="例如：寶寶什麼時候會追著東西看？">
+          <button class="btn btn-primary" id="askBtn">問</button>
+        </div>
+        <div id="askExamples" class="pill-group" aria-label="問題範例"></div>
+        <p class="muted small"><span class="tag" id="askMode"></span> <span id="askNotice"></span></p>
+      </form>
+      <p class="advice-status" id="askStatus" role="status" aria-live="polite" hidden></p>
+
+      <section id="askResult" class="panel ask-result" aria-labelledby="askQuestion" hidden>
+        <h3 id="askQuestion" class="ask-question"></h3>
+        <p id="askNone" class="ask-none"></p>
+        <p id="askLead" class="muted small"></p>
+        <ol id="askPoints" class="ask-points" lang="zh-Hant"></ol>
+        <ul id="askNotes" class="ask-notes" aria-label="提醒"></ul>
+        <div id="askSourcesWrap">
+          <h4>出處</h4>
+          <ul id="askSources" class="ask-sources" lang="zh-Hant"></ul>
+        </div>
+        <p class="muted small" id="askMeta"></p>
+      </section>
+
+      <p class="disclaimer">這裡的回答只供參考，不是醫療或發展評估。若對孩子的視力有疑慮，請諮詢兒科或眼科醫師。</p>
     </section>
 
     <!-- ───────────── 觀察紀錄庫與偏好分析 ───────────── -->

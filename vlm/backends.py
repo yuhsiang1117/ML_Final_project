@@ -17,9 +17,12 @@ from PIL import Image
 
 
 class AdviceError(RuntimeError):
-    """Error with a message safe to show to the user."""
+    """Error with a message safe to show to the user.
 
-    def __init__(self, message: str, status: int = 502):
+    Not 502 or 504: Cloudflare replaces those responses with its own page, and the message is lost.
+    """
+
+    def __init__(self, message: str, status: int = 500):
         super().__init__(message)
         self.status = status
 
@@ -85,7 +88,7 @@ class LocalBackend:
             finally:
                 self.loading = False
 
-    def generate(self, image: Image.Image, system: str, user: str) -> str:
+    def generate(self, image: Image.Image | None, system: str, user: str, max_tokens: int | None = None) -> str:
         if self.model is None:
             if self.loading:
                 raise AdviceError("模型載入中，請稍候再試", 503)
@@ -97,19 +100,22 @@ class LocalBackend:
 
         messages = [
             {"role": "system", "content": [{"type": "text", "text": system}]},
-            {"role": "user", "content": [{"type": "image"}, {"type": "text", "text": user}]},
+            {"role": "user", "content": [*([{"type": "image"}] if image else []), {"type": "text", "text": user}]},
         ]
         with self._gen_lock:
             try:
                 text = self.processor.apply_chat_template(messages, tokenize=False, add_generation_prompt=True)
-                inputs = self.processor(text=[text], images=[image], return_tensors="pt").to(self.model.device)
+                inputs = self.processor(text=[text], images=[image] if image else None, return_tensors="pt").to(self.model.device)
                 with torch.inference_mode():
-                    out = self.model.generate(**inputs, max_new_tokens=self.max_new_tokens, do_sample=False)
+                    out = self.model.generate(**inputs, max_new_tokens=max_tokens or self.max_new_tokens, do_sample=False)
                 new_tokens = out[:, inputs["input_ids"].shape[1]:]
                 return self.processor.batch_decode(new_tokens, skip_special_tokens=True)[0]
             except torch.cuda.OutOfMemoryError as e:
-                torch.cuda.empty_cache()
                 raise AdviceError("GPU 記憶體不足，請稍後再試或改用較小的模型", 503) from e
+            finally:
+                if self.device == "cuda":  # the api container shares this GPU: don't sit on cached memory
+                    inputs = out = None
+                    torch.cuda.empty_cache()
 
 
 class AgyBackend:
@@ -142,6 +148,7 @@ class AgyBackend:
         self.bin = shutil.which(os.environ.get("AGY_BIN", "agy"))
         self.model = os.environ.get("AGY_MODEL", "").strip()
         self.timeout = int(os.environ.get("AGY_TIMEOUT", "120"))
+        self.text_effort = os.environ.get("AGY_QA_EFFORT", "low").strip()
         self.api_key = bool(os.environ.get("GEMINI_API_KEY"))
         self.loading = False
         self._login: tuple[float, bool] | None = None  # (checked_at, signed_in)
@@ -248,7 +255,7 @@ class AgyBackend:
     def load(self) -> None:  # nothing to preload
         return None
 
-    def generate(self, image: Image.Image, system: str, user: str) -> str:
+    def generate(self, image: Image.Image | None, system: str, user: str, max_tokens: int | None = None) -> str:
         if err := self.error:
             raise AdviceError(err, 503)
         self.WORKSPACES.mkdir(mode=0o700, exist_ok=True)
@@ -256,23 +263,30 @@ class AgyBackend:
             home, ws = Path(req) / "home", Path(req) / "ws"
             self._prepare_home(home)
             ws.mkdir()
-            image.save(ws / "room.jpg", quality=90)
-            prompt = (f"{system}\n\n{user}\n\n"
-                      "房間照片是目前資料夾中的 @room.jpg，請先讀取並查看這張圖片，再依上面的格式只輸出 JSON。")
+            prompt = f"{system}\n\n{user}\n\n"
+            if image:
+                image.save(ws / "room.jpg", quality=90)
+                prompt += "房間照片是目前資料夾中的 @room.jpg，請先讀取並查看這張圖片，再依上面的格式只輸出 JSON。"
+            else:
+                prompt += "不要使用任何工具或網路搜尋，直接依上面的資料與格式只輸出 JSON。"
             cmd = [self.bin, "-p", prompt, "--output-format", "json", "--print-timeout", f"{self.timeout}s"]
             if self.model:
                 cmd += ["--model", self.model]
+            if image is None and self.text_effort:  # the passages are in the prompt: little left to reason about
+                cmd += ["--effort", self.text_effort]
             started = time.time()
             try:
                 proc = subprocess.run(cmd, cwd=ws, capture_output=True, text=True, timeout=self.timeout + 20,
                                       env={**os.environ, "HOME": str(home)})
             except subprocess.TimeoutExpired as e:
-                raise AdviceError(f"Antigravity CLI 超過 {self.timeout} 秒沒有回應", 504) from e
+                raise AdviceError(f"Antigravity CLI 超過 {self.timeout} 秒沒有回應", 503) from e
             finally:
                 self._keep_refreshed_token(home)
         # leaving the block deletes the request's HOME and workspace: photo copy, transcript and logs
         if proc.returncode != 0:
             tail = (proc.stderr or proc.stdout or "").strip()[-300:]
+            if "RESOURCE_EXHAUSTED" in tail or "429" in tail:  # agy's text is about the account owner's plan: not for parents
+                raise AdviceError("AI 的使用額度已經用完，請過幾天再試。其他功能不受影響。", 503)
             self._login = None  # a sign-in may have expired or been revoked: re-check next time
             raise AdviceError(f"Antigravity CLI 執行失敗（exit {proc.returncode}）：{tail}")
         try:

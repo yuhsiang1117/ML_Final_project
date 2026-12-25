@@ -1657,6 +1657,41 @@ body:has(#homeMode [value="room"]:checked) .lens > * { translate: -14% 0; scale:
 .obj-sheet .sheet-x { position: absolute; top: 20px; right: var(--gutter); }
 .obj-sheet .obj-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 var(--gutter) calc(20px + env(safe-area-inset-bottom)); }
 
+/* ───────────────────────── Parenting Q&A ───────────────────────── */
+.screen-ask { max-width: 760px; margin-inline: auto; }
+.chip-ask { display: inline-flex; align-items: center; gap: 6px; }
+body:has(.screen-ask:not([hidden])) .chip-ask { display: none; }
+@media (max-width: 559px) { body:has(.screen-select:not([hidden]), .screen-room:not([hidden])) .chip-ask { display: none; } } /* the title sits beside the buttons there */
+@media (max-width: 359px) { body:has(.screen-home:not([hidden])) .chip-ask { display: none; } } /* no room next to the toy / room switch; the link under the picture stays */
+.ask-form { display: grid; gap: 12px; }
+.ask-form label { font-weight: 600; }
+.ask-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
+.ask-more { margin: 20px 0 0; text-align: center; }
+.ask-result { margin-top: 24px; }
+.ask-question { font-family: var(--font-display); font-size: 1.25rem; }
+.ask-none { font-weight: 600; }
+.ask-points { display: grid; gap: 14px; margin: 10px 0 0; padding: 0; list-style: none; }
+.ask-points li { padding-left: 14px; border-left: 3px solid var(--accent); }
+.ask-points small { color: var(--muted); font-size: .8rem; }
+.ask-points p { margin: 2px 0 0; }
+.ask-ref, .ask-num {
+  display: inline-grid; place-items: center; min-width: 24px; height: 24px; padding: 0 6px; border: 0;
+  border-radius: 999px; background: var(--surface-2); color: var(--ink-2); font-size: .78rem; font-weight: 700; line-height: 1;
+}
+.ask-ref { position: relative; margin-left: 6px; cursor: pointer; }
+.ask-ref::after { content: ""; position: absolute; inset: -10px; } /* finger-sized target */
+.ask-notes { display: grid; gap: 10px; margin: 18px 0 0; padding: 0; list-style: none; }
+.ask-notes li { padding: 12px 14px; border-radius: var(--radius); background: var(--ok-soft); font-size: .93rem; }
+.ask-notes a { margin-left: 6px; }
+.ask-sources { display: grid; margin: 6px 0 0; padding: 0; list-style: none; }
+.ask-sources li { border-top: 1px solid var(--line); }
+.ask-sources summary { display: grid; grid-template-columns: auto 1fr; gap: 10px; align-items: center; min-height: 44px; padding: 8px 0; cursor: pointer; list-style: none; font-size: .93rem; }
+.ask-sources summary::-webkit-details-marker { display: none; }
+.ask-sources details > p { margin: 4px 0 8px 34px; font-size: .93rem; }
+.ask-sources .ask-caveat { color: var(--ok); }
+.ask-result h4 { margin: 20px 0 0; font-size: .95rem; color: var(--muted); }
+.ask-result a, .screen-ask a { color: var(--focus); }
+
 /* ───────────────────────── AI advice ───────────────────────── */
 .advice-btn { width: 100%; margin-top: 4px; }
 .advice-status { margin: 10px 0 0; font-size: .9rem; color: var(--muted); }

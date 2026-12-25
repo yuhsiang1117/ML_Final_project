@@ -41,17 +41,53 @@ def _get():
         return _models
 
 
-def detect(rgb: np.ndarray, conf: float = 0.05, max_det: int = 20) -> list[dict]:
-    """Returns [{box: [x1,y1,x2,y2] px, label, label_en, score}] sorted by score."""
-    m = _get()
-    with _lock:
-        r = m["world"].predict(rgb[..., ::-1].copy(), conf=conf, iou=0.5, agnostic_nms=True,
-                               max_det=max_det, device=m["device"], verbose=False)[0]
+def enhance(rgb: np.ndarray) -> np.ndarray:
+    """A copy with stronger local contrast and colour. For finding objects only, never for measuring them."""
+    import cv2
+    lab = cv2.cvtColor(rgb, cv2.COLOR_RGB2LAB)
+    lo, hi = np.percentile(lab[::4, ::4, 0], (0.5, 99.5))  # washed-out photos use only part of the range
+    stretch = np.clip((np.arange(256) - lo) * 255 / max(hi - lo, 1), 0, 255).astype(np.uint8)
+    lab[..., 0] = cv2.createCLAHE(clipLimit=5.0, tileGridSize=(8, 8)).apply(cv2.LUT(lab[..., 0], stretch))
+    lab[..., 1:] = np.clip((lab[..., 1:].astype(np.float32) - 128) * 1.8 + 128, 0, 255).astype(np.uint8)
+    return cv2.cvtColor(lab, cv2.COLOR_LAB2RGB)
+
+
+def box_iou(a: list[float], b: list[float]) -> float:
+    w, h = min(a[2], b[2]) - max(a[0], b[0]), min(a[3], b[3]) - max(a[1], b[1])
+    if w <= 0 or h <= 0:
+        return 0.0
+    return w * h / ((a[2] - a[0]) * (a[3] - a[1]) + (b[2] - b[0]) * (b[3] - b[1]) - w * h)
+
+
+def merge_detections(a: list[dict], b: list[dict], max_det: int) -> list[dict]:
+    """Both sets, best score first; of two boxes on the same thing the more confident one stays."""
     out = []
-    for cls, score, box in zip(r.boxes.cls.tolist(), r.boxes.conf.tolist(), r.boxes.xyxy.tolist()):
-        en = CLASSES[int(cls)]
-        out.append({"box": [float(v) for v in box], "label": VOCAB[en], "label_en": en, "score": float(score)})
-    return sorted(out, key=lambda d: -d["score"])
+    for d in sorted(a + b, key=lambda d: -d["score"]):
+        if all(box_iou(d["box"], k["box"]) < 0.5 for k in out):
+            out.append(d)
+    return out[:max_det]
+
+
+def detect(rgb: np.ndarray, conf: float = 0.05, max_det: int = 20, enhanced: bool = True) -> list[dict]:
+    """Returns [{box: [x1,y1,x2,y2] px, label, label_en, score}] sorted by score.
+
+    Cream things in front of a cream wall are easily missed: with the shape unchanged, recall fell from
+    74 % to 53 % (experiments/eval_detection_recolor.py). So the photo is searched twice, as it is and
+    with enhanced contrast, which brings that back to 68 %.
+    """
+    m = _get()
+    images = [rgb, enhance(rgb)] if enhanced else [rgb]
+    with _lock:
+        results = m["world"].predict([x[..., ::-1].copy() for x in images], conf=conf, iou=0.5, agnostic_nms=True,
+                                     max_det=max_det, device=m["device"], verbose=False)
+    found = []
+    for r in results:
+        ds = []
+        for cls, score, box in zip(r.boxes.cls.tolist(), r.boxes.conf.tolist(), r.boxes.xyxy.tolist()):
+            en = CLASSES[int(cls)]
+            ds.append({"box": [float(v) for v in box], "label": VOCAB[en], "label_en": en, "score": float(score)})
+        found.append(ds)
+    return merge_detections(found[0], found[1] if enhanced else [], max_det)
 
 
 def segment_boxes(rgb: np.ndarray, boxes: list[list[float]]) -> list[np.ndarray]:

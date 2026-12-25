@@ -96,8 +96,13 @@ services:
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}           # 放在 docker/.env，不要寫進版控；有設定就優先於帳號登入
       AGY_MODEL: ${AGY_MODEL:-}                     # 空白＝agy 預設模型；可用 `agy models` 查詢
       AGY_TIMEOUT: ${AGY_TIMEOUT:-120}              # 秒
+      AGY_QA_EFFORT: ${AGY_QA_EFFORT-low}           # 育兒問答的思考程度（low／medium／high，空白＝agy 預設），越低越快
+      # ── 育兒問答（RAG，兩種模式都會用到）──────────────────────────────────
+      # 把問題轉成向量的模型，在 CPU 上執行；設成空白就只用關鍵字檢索
+      RAG_EMBED_MODEL: ${RAG_EMBED_MODEL-BAAI/bge-small-zh-v1.5}
     volumes:
       - ../vlm:/workspace/vlm:ro
+      - ../docs:/workspace/docs:ro                  # 育兒問答檢索的研究資料（project背景.md），修改後自動重建索引
       - cache:/home/app/.cache                      # Hugging Face 模型快取
       - agy_auth:/home/app/.gemini                  # agy 的 Google 帳號登入，重建容器後仍保留
     shm_size: 2gb

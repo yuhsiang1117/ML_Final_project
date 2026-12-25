@@ -3,6 +3,7 @@ import * as api from "./api.js";
 import { createBabyFrames, createBabyView } from "./babyview.js";
 import { initRoom } from "./room.js";
 import { initRecords } from "./records-ui.js";
+import { initAsk } from "./ask.js";
 import { initHero, setScale } from "./hero.js";
 import { initAbout } from "./about.js";
 import { renderWhy } from "./explain.js";
@@ -36,6 +37,7 @@ let objCrop;
 let heroFrames;
 let tweenRun = 0;
 let recordsApi;
+let askApi;
 let roomApi;
 let loadingRun = 0;
 let scan = {};
@@ -45,7 +47,7 @@ const pages = [{ scan }]; // one entry per step in the browser history, so Back 
 /* ───────────────────────── navigation ───────────────────────── */
 
 // Screens further along the flow slide in from the right; going back slides the other way.
-const ORDER = { home: 0, select: 1, loading: 2, result: 3, room: 3, records: 3 };
+const ORDER = { home: 0, select: 1, loading: 2, result: 3, room: 3, records: 3, ask: 3 };
 const vtTypes = typeof ViewTransition !== "undefined" && "types" in ViewTransition.prototype;
 let current = "home";
 let lastY = 0;
@@ -721,6 +723,7 @@ async function init() {
   objBaby = createBabyView($("#objBaby"), () => state.config);
   roomApi = initRoom({ state, show, showLoading, getConfig: () => state.config, setMock });
   recordsApi = initRecords({ state, show, getConfig: () => state.config });
+  askApi = initAsk({ state, show });
 
   initAgePop();
   for (const range of $$(".age-range")) {
@@ -735,6 +738,7 @@ async function init() {
   $$("[data-sample]").forEach((b) => b.addEventListener("click", () => openPhoto(b.dataset.sample)));
   $$("[data-go]").forEach((b) => b.addEventListener("click", () => {
     if (b.dataset.go === "records") recordsApi?.openRecords();
+    else if (b.dataset.go === "ask") askApi?.open();
     else show(b.dataset.go);
   }));
   $("#recordsNewScanBtn")?.addEventListener("click", () => $("#fileCamera").click());

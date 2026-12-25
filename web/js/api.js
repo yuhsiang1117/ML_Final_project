@@ -24,6 +24,7 @@
 // POST /api/babyview   form: image(jpeg), age_months(int)  → image/jpeg
 //   (parameters: stages.json "babyview"; see mock.js babyViewMock for the reference model)
 
+import { loadNameModel } from "./color.js";
 import { analyzeMock, babyViewMock } from "./mock.js";
 import { roomMock } from "./mock-room.js";
 
@@ -111,6 +112,7 @@ export async function analyze(canvas, selection, age, config) {
     const r = await post("/api/analyze", form);
     return { ...(await r.json()), mock: false };
   } catch (e) {
+    if (e instanceof NotImplemented) await loadNameModel();
     if (e instanceof NotImplemented) return analyzeMock(canvas, selection, age, config);
     throw e;
   }
@@ -137,6 +139,7 @@ export async function room(canvas, age, points, config) {
   try {
     return await (await post("/api/room", form)).json();
   } catch (e) {
+    if (e instanceof NotImplemented) await loadNameModel();
     if (e instanceof NotImplemented) return roomMock(canvas, age, points, config);
     throw e;
   }
@@ -215,4 +218,24 @@ export async function babyView(canvas, age, config, outCanvas) {
     }
     throw e;
   }
+}
+
+/** One parenting question, answered only from the research notes. */
+export async function ask(question, age) {
+  let r;
+  try {
+    r = await fetch("/api/advice/ask", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ question, age_months: Math.round(age) }),
+    });
+  } catch {
+    throw new Error("連不到問答服務，請稍後再試。");
+  }
+  if (!r.ok) {
+    let msg = `${r.status}`;
+    try { msg = (await r.json()).detail || msg; } catch {}
+    throw new Error(`沒辦法回答：${msg}`);
+  }
+  return r.json();
 }
