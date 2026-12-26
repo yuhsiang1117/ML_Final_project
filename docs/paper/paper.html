@@ -1,0 +1,257 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>米色寶寶的悲哀：以色彩量測與開放詞彙偵測協助家長評估嬰幼兒環境的配色</title>
+<style>
+@page { size: A4; margin: 17mm 15mm 18mm; @bottom-center { content: counter(page); font: 9pt "Liberation Serif", "Times New Roman", serif; } }
+* { box-sizing: border-box; }
+html { background: #fff; color: #111; }
+body { margin: 0 auto; max-width: 180mm; font: 9.4pt/1.56 "Liberation Serif", "Times New Roman", "Noto Serif CJK TC", "Noto Serif TC", "PMingLiU", serif; text-align: justify; }
+header { text-align: center; margin-bottom: 5mm; }
+h1 { font-size: 17pt; line-height: 1.35; margin: 0 0 1.5mm; }
+.en-title { font-size: 11.5pt; font-style: italic; margin: 0 0 3mm; }
+.authors { margin: 0; font-size: 10.5pt; }
+.affil { margin: .5mm 0 0; font-size: 9pt; color: #444; }
+.cols { column-count: 2; column-gap: 7mm; }
+h2 { font-size: 11.5pt; margin: 4.2mm 0 1.4mm; line-height: 1.3; break-after: avoid; text-align: left; }
+h3 { font-size: 10pt; margin: 3mm 0 .8mm; line-height: 1.35; break-after: avoid; text-align: left; }
+p { margin: 0 0 1.5mm; text-indent: 2em; orphans: 2; widows: 2; }
+p.flush, .abs p, figcaption, li p { text-indent: 0; }
+ul, ol { margin: 0 0 1.8mm; padding-left: 1.5em; }
+li { margin-bottom: .6mm; }
+.abs { font-size: 9pt; margin-bottom: 2.5mm; }
+.abs b:first-child { margin-right: .4em; }
+.abs h2 { margin-top: 0; font-size: 10pt; text-align: center; }
+figure { margin: 2.2mm 0 3mm; break-inside: avoid; text-align: center; }
+figure img { max-width: 100%; }
+figure > img { width: 100%; height: auto; display: block; }
+figure.wide { column-span: all; margin: 3mm 0 4mm; }
+figcaption, caption { font-size: 8.3pt; line-height: 1.45; text-align: left; }
+figcaption { margin-top: 1.4mm; }
+figcaption b, caption b { margin-right: .4em; }
+table { width: 100%; border-collapse: collapse; font-size: 8.2pt; line-height: 1.4; margin: 2.2mm 0 3mm; break-inside: avoid; text-align: left; border-top: 1.1pt solid #111; border-bottom: 1.1pt solid #111; }
+caption { margin-bottom: 1mm; }
+th { font-weight: 700; border-bottom: .6pt solid #111; }
+th, td { padding: .6mm 1mm; vertical-align: top; }
+td.n, th.n { text-align: right; white-space: nowrap; }
+.tbl { display: inline-block; width: 100%; }
+math { font-family: "DejaVu Math TeX Gyre", "Cambria Math", "STIX Two Math", math; font-size: 1em; }
+sub, sup { font-size: .72em; line-height: 0; }
+.eq { display: grid; grid-template-columns: 1fr auto; align-items: center; margin: 1.4mm 0 2mm; text-indent: 0; }
+.eq math { justify-self: center; }
+.shots { display: grid; gap: 2mm; }
+.shots.ui { grid-template-columns: repeat(4, 1fr); }
+.shots.bv { grid-template-columns: auto repeat(4, 1fr); align-items: center; font-size: 8.3pt; }
+.shots.ui img { aspect-ratio: 390 / 765; object-fit: cover; object-position: top; border: .5pt solid #bbb; border-radius: 1.5mm; width: 100%; display: block; }
+.shots.ui img.low { object-position: bottom; }
+.shots.bv img { width: 100%; display: block; }
+.refs { font-size: 8.2pt; line-height: 1.42; padding-left: 2em; text-align: left; }
+.refs li { break-inside: avoid; margin-bottom: .8mm; overflow-wrap: anywhere; }
+.work { break-inside: avoid; margin-top: 6mm; }
+.work table { font-size: 9pt; table-layout: fixed; }
+.work th:nth-child(1) { width: 18%; } .work th:nth-child(3) { width: 11%; }
+.work td { padding: 2.2mm 1mm; border-bottom: .4pt solid #bbb; }
+.work .sum td { font-weight: 700; border-top: .6pt solid #111; border-bottom: 0; padding-block: 1.2mm; }
+code { font: .92em "Liberation Mono", monospace; }
+/* Pages are built by paginate.js; 262 mm is A4 minus the margins. */
+.page { width: 180mm; height: 261.5mm; display: flex; flex-direction: column; break-after: page; overflow: hidden; text-rendering: geometricPrecision; }
+.page:last-of-type { break-after: auto; }
+.page > * { flex: none; }
+.page > .cols { flex: 1 1 0; min-height: 0; column-fill: auto; }
+.page > .cols.end { flex: none; column-fill: balance; }
+.page > figure.wide:first-child, .page > .cols > :first-child { margin-top: 0; }
+.cut { text-align-last: justify; }
+p.cont { text-indent: 0; }
+li.cont { list-style: none; }
+@media screen { .page { margin: 10mm auto; } }
+</style>
+<script src="paginate.js"></script>
+</head>
+<body>
+<header>
+  <h1>米色寶寶的悲哀：以色彩量測與開放詞彙偵測<br>協助家長評估嬰幼兒環境的配色</h1>
+  <p class="en-title" lang="en">Beyond Beige Babies: An Interactive Color-Screening Tool for Infant Visual and Chromatic Development</p>
+  <p class="authors">林威佑 江善有 田俊騏 陳郁翔 黃新勝 陳妤函</p>
+</header>
+
+<div class="cols">
+<div class="abs">
+<h2>摘要</h2>
+<p>奶油色與莫蘭迪色的居家風格流行後，許多嬰兒房從家具到玩具都是低彩度、低對比的顏色，然而據查詢資料與研究後發現，這些顏色較不容易被嬰幼兒注意到。為此，我們開發了一個手機網頁 App：家長拍下玩具或整個房間，系統以開放詞彙偵測與可提示分割切出每件物品，在 CIELAB 色彩空間量測顏色，再依孩子的月齡與幼教系整理的研究資料，給出明顯程度、提醒與配色建議。我們另外做了一個只改變顏色和明暗的控制實驗，發現偵測模型在「米色且明暗對比低」的畫面中，找到率從 74% 降到 53%；多看一次增強對比的照片後，不需重新訓練就提高到 68%。系統也包含以檢索增強生成（RAG）實作的育兒問答：模型只能根據研究資料來進行相關回答，減少模型產生幻覺與隨意回答。</p>
+</div>
+
+<h2>1　緒論</h2>
+<p>近年流行的奶油色、莫蘭迪色佈置，讓不少嬰幼兒用品統一成淡而相近的顏色。大人覺得柔和，但嬰兒的色彩視覺仍在發展：回顧研究指出，新生兒需要較大面積、較高飽和度的刺激才容易察覺顏色，對低飽和度顏色的敏感度要到青春期後期才達到成人水準 [1]。針對 2 至 12 個月嬰兒的研究也發現，色彩鮮豔、對比高、圖形簡單的書頁最能吸引注視 [2]。</p>
+<p>家長購買玩具或佈置房間時，只能憑肉眼判斷「夠不夠鮮豔」。這個判斷很主觀，而且大人看到的顏色和嬰兒看到的不同。本專題由資工系與幼教系合作，希望把研究資料轉成家長當下就能用的工具。</p>
+<p>需要先說明立場：現有文獻支持的是「低彩度的東西<b>較不容易被嬰兒注意到</b>」，並沒有證據顯示淡色環境會傷害發展。因此系統只描述明顯程度並給出搭配建議，不做診斷，也不會要求家長丟掉淡色物品。</p>
+
+<h2>2　背景與相關研究</h2>
+<p><b>嬰幼兒色彩視覺。</b>紅綠機制先發展，藍黃機制約在出生後 4 至 8 週才逐漸成熟，約 3 個月時兩者都已運作；嬰兒會把顏色歸為藍、紅、黃、綠、紫五類 [1]。顏色在物體辨識、區隔物體與背景及溝通上都扮演重要角色 [3]。這些發現決定了本系統的兩個設計：紅綠與藍黃要分開處理，以及明顯程度要同時考慮彩度與明暗對比。</p>
+<p><b>偵測與分割。</b>以固定類別訓練的偵測器很少涵蓋玩具。YOLO-World [4] 以 CLIP [5] 的文字向量作為類別，可以直接用文字指定要找的物品。Segment Anything [6] 以點或框作為提示產生遮罩，MobileSAM [7] 則換成輕量的影像編碼器，適合部署在資源有限主機上，讓使用者可以自由使用。</p>
+<p><b>檢索增強生成。</b>RAG [8] 先檢索相關文件再產生回答，可以降低語言模型編造內容的機會。常見做法是合併關鍵字檢索（如 BM25 [9]）與語意向量的排名，例如 reciprocal rank fusion（RRF）[10]。</p>
+
+<h2>3　系統設計</h2>
+<h3>3.1　整體架構</h3>
+<p>系統由手機瀏覽器與兩個後端容器組成（圖 1）。手機負責拍照、設定月齡與顯示結果；<code>api</code> 容器執行偵測、分割與色彩分析；<code>vlm</code> 容器執行視覺語言模型與問答。分開部署可以讓兩者的模型大小與套件互不影響。設計原則是<b>顏色由量測決定，語言模型只負責說明</b>：語言模型不能改變量測值或明顯程度的判定。</p>
+<figure class="wide"><img src="fig/architecture.svg" alt="系統架構圖" style="width:88%;margin:auto"><figcaption><b>圖 1</b>系統架構圖（伺服器不保留照片，只有選用 Gemini 時，照片或問題才會傳到外部服務）</figcaption></figure>
+<figure class="wide"><img src="fig/pipeline.svg" alt="照片分析流程圖"><figcaption><b>圖 2</b>照片分析流程圖（藍色是學習模型，灰色是結果可重現的計算，綠色是由幼教系研究資料整理的規則）</figcaption></figure>
+
+<p>一張照片的處理流程如圖 2。單件分析與房間評估共用同一套偵測、分割與色彩分析，差別在房間評估會再把所有物品彙整成房間報告。</p>
+
+<h3>3.2　物件擷取</h3>
+<p>我們用 27 個英文提示詞（如 crib、stacking rings、stuffed animal）驅動 YOLO-World（<code>yolov8s-worldv2</code>），信心門檻設為 0.05，並採用不分類別的 NMS，避免同一件物品以不同名稱重複出現。偵測框交給 MobileSAM 產生遮罩；漏找的物品可以由使用者點選加入。遮罩重疊時，像素歸給較小的物件，例如沙發上的玩具。</p>
+<p><b>兩次偵測。</b>初期測試發現，米色玩具放在淡色背景前常被漏掉。我們因此讓偵測器看兩張照片：原圖，以及一張增強版（圖 3）。增強版在 CIELAB 中產生，分三步：（1）把亮度 L* 的第 0.5 至 99.5 百分位拉伸到完整範圍；（2）套用 CLAHE [11]，以 8×8 區塊加強局部對比；（3）把 a*、b* 乘以 1.8。兩組框依信心分數排序合併，IoU 達 0.5 時只留分數高的。<b>增強版只用來找物件，顏色一律在原圖上量測</b>，否則米色會被誤判為鮮豔。</p>
+
+<h3>3.3　色彩量測</h3>
+<p>遮罩內的像素先從 sRGB 還原為線性 RGB，再轉為 CIELAB。彩度定義為</p>
+<div class="eq"><math display="block"><msup><mi>C</mi><mo>*</mo></msup><mo>=</mo><msqrt><mrow><msup><mrow><mi>a</mi><mo>*</mo></mrow><mn>2</mn></msup><mo>+</mo><msup><mrow><mi>b</mi><mo>*</mo></mrow><mn>2</mn></msup></mrow></msqrt></math><span>(1)</span></div>
+<p class="flush">主色以 k-means（k ≤ 6）擷取，再合併 CIEDE2000 色差 [12] 小於 10 的群，保留面積占 5% 以上者。每件物品另外計算：主要彩度（像素彩度的第 80 百分位）、與外圍環帶的色差 ΔE<sub>00</sub>，以及依 WCAG 定義的亮度對比</p>
+<div class="eq"><math display="block"><mi>K</mi><mo>=</mo><mfrac><mrow><msub><mi>Y</mi><mtext>亮</mtext></msub><mo>+</mo><mn>0.05</mn></mrow><mrow><msub><mi>Y</mi><mtext>暗</mtext></msub><mo>+</mo><mn>0.05</mn></mrow></mfrac></math><span>(2)</span></div>
+<p><b>色名。</b>每塊主色的名稱（白、灰、黑、米色等 12 類）由 multinomial logistic regression 預測，輸入是這塊顏色的明度、彩度與色相共 13 個特徵。訓練用的標註只寫整件物品有哪些顏色，沒有指明是哪一塊，因此以 EM 訓練：先估計每塊主色屬於物品標註中的哪個色名，再用這些權重重新訓練，重複 8 次。色名只用於顯示與 AI 建議的輸入；低彩度、明顯程度與提醒都由量測值決定，不受色名影響。</p>
+<p>特徵經門檻轉成條件，例如主要彩度低於 20 為「低彩度」。條件再與月齡對照幼教系整理的 12 條規則，產生附研究出處的提醒卡。</p>
+
+<figure class="wide"><img src="fig/twopass.svg" alt="兩次偵測的流程與範例" style="width:86%;margin:auto"><figcaption><b>圖 3</b>兩次偵測。左圖的框是只看原圖的結果，疊疊樂沒有被找到；合併增強版的結果後就找到了。照片是我們用程式繪製的合成範例。</figcaption></figure>
+
+<h3>3.4　依月齡調整的明顯程度</h3>
+<p>對月齡 m，我們把紅綠與藍黃兩軸分別乘上比例 α<sub>m</sub>、β<sub>m</sub>，再扣除彩度閾值 T<sub>m</sub>，得到每個主色的有效彩度；亮度對比則依 γ<sub>m</sub> 縮小：</p>
+<div class="eq"><math display="block"><msub><mi>C</mi><mi>m</mi></msub><mo>=</mo><msqrt><mrow><msup><mrow><mo stretchy="false">(</mo><msub><mi>α</mi><mi>m</mi></msub><msup><mi>a</mi><mo>*</mo></msup><mo stretchy="false">)</mo></mrow><mn>2</mn></msup><mo>+</mo><msup><mrow><mo stretchy="false">(</mo><msub><mi>β</mi><mi>m</mi></msub><msup><mi>b</mi><mo>*</mo></msup><mo stretchy="false">)</mo></mrow><mn>2</mn></msup></mrow></msqrt><mo>−</mo><msub><mi>T</mi><mi>m</mi></msub></math><span>(3)</span></div>
+<div class="eq"><math display="block"><msub><mi>K</mi><mi>m</mi></msub><mo>=</mo><mn>1</mn><mo>+</mo><msub><mi>γ</mi><mi>m</mi></msub><mo stretchy="false">(</mo><mi>K</mi><mo>−</mo><mn>1</mn><mo stretchy="false">)</mo></math><span>(4)</span></div>
+<p class="flush">當 C<sub>m</sub> ≥ 25（或 ≥ 8）的面積達物件的 20%，顏色一項判為「明顯」（或「普通」）；K<sub>m</sub> ≥ 3（或 ≥ 1.8）時，明暗一項判為「明顯」（或「普通」）。最後取兩項中較好的結果，因為嬰兒可以靠其中任何一種線索注意到物品。參數隨月齡的變化見圖 4。</p>
+<p>同一組參數也用來模擬<b>寶寶視角</b>（圖 5）：依該月齡的視力做低通濾波（假設照片涵蓋 60° 視野，小數視力 × 30 約為可分辨的 cycles/degree），再套用式 (3) 的辨色限制並降低對比。這是幫助家長理解的示意，不是精確的視覺重建。</p>
+<figure><img src="fig/stages.svg" alt="視覺參數隨月齡的變化"><figcaption><b>圖 4</b>0 至 12 個月的視覺參數。左：紅綠（α）、藍黃（β）與明暗對比（γ）的比例；右：彩度閾值 T。0 至 3 個月的數值是由文獻描述推估，待幼教系確認。</figcaption></figure>
+<figure class="wide"><div class="shots bv" style="width:84%;margin:auto">
+<span></span><span>新生兒</span><span>3 個月</span><span>12 個月</span><span>原始照片</span>
+<span>米色</span><img src="fig/bv_beige_0.jpg" alt=""><img src="fig/bv_beige_3.jpg" alt=""><img src="fig/bv_beige_12.jpg" alt=""><img src="fig/bv_beige_adult.jpg" alt="">
+<span>鮮豔</span><img src="fig/bv_colorful_0.jpg" alt=""><img src="fig/bv_colorful_3.jpg" alt=""><img src="fig/bv_colorful_12.jpg" alt=""><img src="fig/bv_colorful_adult.jpg" alt="">
+</div><figcaption><b>圖 5</b>寶寶視角模擬。兩個場景的形狀與光線相同，只有顏色不同。月齡越小，米色積木越容易和背景混在一起，鮮豔的積木仍看得出差別。</figcaption></figure>
+
+<h3>3.5　房間評估與 AI 建議</h3>
+<p>房間報告以面積加權彙整所有物品，列出整體明顯程度、低彩度物品的比例、五大色類的分布，以及建議補充的顏色。接著，視覺語言模型會收到房間照片與量測結果，寫出具體的佈置建議與親子遊戲。預設使用本地的 Qwen2.5-VL-3B [13]（4-bit 量化，約 3 GB 顯示記憶體），也可以改用 Gemini。模型輸出必須符合固定的 JSON 格式；和研究方向相反的建議（例如增加淡色玩具）或超出月齡的遊戲會被程式刪除。</p>
+
+<h3>3.6　育兒問答</h3>
+<p>問答模組只根據幼教系整理的研究資料回答（圖 6）。文件依標題、條列與表格切成 43 段，每段帶有月齡與出處。檢索合併 BM25（中文以字元 bigram 計算）與 <code>bge-small-zh-v1.5</code> 句向量 [14] 的排名 r<sub>i</sub>，再依年齡差距 g（月）降權：</p>
+<div class="eq"><math display="block"><mi>s</mi><mo stretchy="false">(</mo><mi>d</mi><mo stretchy="false">)</mo><mo>=</mo><mrow><mo>[</mo><mn>1</mn><mo>−</mo><mi>w</mi><mspace width=".2em"/><mi>min</mi><mo>(</mo><mfrac><mi>g</mi><mn>6</mn></mfrac><mo>,</mo><mn>1</mn><mo>)</mo><mo>]</mo></mrow><munder><mo>∑</mo><mi>i</mi></munder><mfrac><mn>1</mn><mrow><mn>60</mn><mo>+</mo><msub><mi>r</mi><mi>i</mi></msub><mo stretchy="false">(</mo><mi>d</mi><mo stretchy="false">)</mo></mrow></mfrac></math><span>(5)</span></div>
+<p class="flush">問題中寫明年齡時 w = 0.5，年齡只來自 App 設定時 w = 0.15。家長常說的「米色」「莫蘭迪」則先對應到資料中的「低彩度」。</p>
+<figure class="wide"><img src="fig/rag.svg" alt="育兒問答流程圖"><figcaption><b>圖 6</b>育兒問答流程。兩種模型的權限不同：本地小模型只能選出句子編號；Gemini 可以改寫，但每句都要附上原文引文，由程式核對。</figcaption></figure>
+<p><b>依模型能力分配權限。</b>開發時我們發現，3B 模型即使拿到正確段落，仍會把「新生兒並非只能看見黑白」回答成相反的意思。因此本地模型<b>只負責選句子編號</b>，畫面顯示的是研究資料原文。Gemini 可以改寫，但每句話都要附上原文引文，引文不存在、出現資料中沒有的數字，或與研究方向相反的句子都會被刪除。涉及就醫、嬰兒床睡眠安全的提醒由人撰寫，完全不經過模型。</p>
+<figure class="wide"><div class="shots ui" style="width:86%;margin:auto"><img src="fig/ui_home.jpg" alt="首頁"><img src="fig/ui_room.jpg" alt="房間評估"><img src="fig/ui_result.jpg" alt="單件結果"><img class="low" src="fig/ui_ask.jpg" alt="育兒問答"></div>
+<figcaption><b>圖 7</b>手機介面。由左至右：首頁、房間評估、單件分析結果（含寶寶視角與判斷原因）、育兒問答。</figcaption></figure>
+
+<h2>4　實驗</h2>
+<h3>4.1　資料</h3>
+<p>實驗資料列於表 1。團隊照片有 33 組重複影像。交叉驗證時，重複影像一律放在同一折；所有信賴區間都以照片（或重複群組、題目）為單位做 bootstrap，重抽 2,000 次（勝算比為 500 次）。</p>
+<div class="tbl"><table>
+<caption><b>表 1</b>實驗使用的資料</caption>
+<tr><th>資料</th><th>內容</th><th>用途</th></tr>
+<tr><td>團隊標註照片</td><td>85 張，去除重複後 50 張；1 位標註者、14 類色名（多標籤）</td><td>低彩度門檻、色名分類</td></tr>
+<tr><td>Open Images [15] 玩具</td><td>驗證集 270 張照片、534 件（CC BY 2.0）</td><td>偵測漏找率</td></tr>
+<tr><td>Open Images [15] 物品</td><td>驗證集 550 張照片，每張 1 件，共 19 類；由 AI 助理標註色名</td><td>色名分類</td></tr>
+<tr><td>問答題目</td><td>48 題：34 題有答案、14 題無答案；一半用於調整，一半保留</td><td>檢索與問答</td></tr>
+</table></div>
+
+<h3>4.2　低彩度門檻與標註一致性</h3>
+<p>同一張影像的兩次標註有 68%（25/37 對）完全一致，平均 Jaccard 為 0.85；其中「米色」的 3 對標註全部不一致，說明人對淡色的命名不穩定，因此系統改以彩度定義淡色。主色彩度可以區分「只有無彩色」與「含彩色」的照片，AUC 為 0.88，最佳切點約為 C* = 10（圖 8）。無彩色的照片只有 9 張，這個數值並不穩定。</p>
+<p>這個切點反映的是<b>大人</b>何時不再說出顏色名稱。嬰幼兒需要更高的飽和度，所以系統的低彩度門檻暫定為 20，仍待幼教系確認。</p>
+
+<figure><img src="fig/labels.svg" alt="彩度分布與 ROC 曲線"><figcaption><b>圖 8</b>左：兩類照片的主色彩度，虛線為 Youden 指數選出的切點；右：ROC 曲線（n = 50）。</figcaption></figure>
+
+<h3>4.3　色名分類</h3>
+<p>色名有兩種預測方式。第一種替<b>每塊主色</b>命名，App 需要的就是這種：我們比較固定的 LCh 色區規則與第 3.3 節的 logistic regression，兩者使用同一組主色。第二種直接預測<b>整件物品</b>有哪些顏色，以 43 維 LCh 直方圖為特徵，比較 logistic regression、kNN（k = 5）與 random forest。評分時，兩種方式都轉成整件物品的色名集合；主色占 10% 以上才計入。</p>
+<p><b>擴充資料。</b>團隊照片去除重複後只有 50 張，規則、整件物品的 logistic regression 與 kNN 的 macro-F1 為 0.53、0.51、0.52，信賴區間大幅重疊，無法分出高下。因此我們從 Open Images 抽樣 550 張照片，每張取一件物品（玩具、絨毛玩具、寢具、椅子、衣物等 19 類），抽樣時不看顏色。色名由 AI 助理（Claude）看切割後的影像標註，標註時看不到量測值與演算法的輸出。</p>
+<p><b>標註品質。</b>我們讓它盲標團隊的 50 張照片：與人工標註的平均 Jaccard 為 0.71，完全一致 48%，低於人工重複標註的 0.85 與 68%。它標出的顏色有 89% 人工也有標，但只涵蓋人工標註的 64%，主要是省略了小面積的顏色。</p>
+<figure class="wide"><img src="fig/colorname.svg" alt="色名分類的學習曲線與各色 F1" style="width:92%;margin:auto"><figcaption><b>圖 9</b>550 件物品的色名分類結果（左：訓練資料量與 macro-F1，虛線是不需訓練的規則；右：各顏色的 F1）</figcaption></figure>
+<p><b>結果。</b>結果列於表 2，採 5 折交叉驗證。替每塊主色命名的 logistic regression 最好，macro-F1 比規則高 0.10 [0.08, 0.13]（配對差），也比整件物品的 logistic regression 高 0.07 [0.04, 0.09]。以 550 件訓練、在團隊人工標註的 50 張照片上測試時，仍比規則高 0.14 [0.05, 0.23]。訓練資料超過 320 件後，進步已經很小（圖 9 左）。<b>系統因此以它取代原本的規則。</b></p>
+<p>進步最多的是白色（F1 0.49 → 0.75）與米色（0.36 → 0.54）。在只標為白色的 42 件物品中，規則漏掉 30 件，最常叫成灰色（18 件），因為照片裡的白色常偏暗或帶有色偏；模型只漏掉 4 件。只標為米色的 25 件中，漏掉的由 16 件減少到 6 件。代價是白色的 precision 由 0.85 降到 0.69，陰影中的米色或灰色表面有時會被叫成白色。</p>
+<p>我們在同一組交叉驗證上試過幾種替主色命名的作法，再選出這個版本，所以 0.65 可能略為樂觀；外部測試的照片沒有用於訓練，結果方向一致。</p>
+
+<div class="tbl"><table>
+<caption><b>表 2</b>色名分類的 macro-F1 [95% CI]</caption>
+<tr><th>方法</th><th class="n">交叉驗證（550）</th><th class="n">團隊照片（50）</th></tr>
+<tr><td colspan="3"><i>替每塊主色命名</i></td></tr>
+<tr><td>固定規則（原本）</td><td class="n">0.54 [0.51, 0.57]</td><td class="n">0.54 [0.44, 0.62]</td></tr>
+<tr><td><b>Logistic regression（採用）</b></td><td class="n"><b>0.65 [0.62, 0.67]</b></td><td class="n"><b>0.68 [0.59, 0.74]</b></td></tr>
+<tr><td colspan="3"><i>預測整件物品的顏色</i></td></tr>
+<tr><td>Logistic regression</td><td class="n">0.58 [0.56, 0.60]</td><td class="n">0.63 [0.53, 0.71]</td></tr>
+<tr><td>kNN</td><td class="n">0.45 [0.41, 0.48]</td><td class="n">0.54 [0.42, 0.62]</td></tr>
+<tr><td>Random forest</td><td class="n">0.51 [0.48, 0.54]</td><td class="n">0.49 [0.35, 0.59]</td></tr>
+</table></div>
+
+<h3>4.4　淡色物品的漏找率</h3>
+<p><b>觀察資料。</b>偵測框與標註的 IoU 達 0.5 即算找到，不論類別名稱。原本的偵測器找到 74%（95% CI [66, 81]）的高彩度玩具（C* ≥ 40，241 件），但只找到約 52% 的低彩度玩具（C* &lt; 20，142 件）。這個差距不能直接歸因於顏色，因為低彩度的多半是灰色的模型與機器人。控制大小、遮擋等因素後，彩度的勝算比為 1.26 [1.00, 1.58]，效果不大（圖 10）。</p>
+<figure><img src="fig/odds.svg" alt="勝算比"><figcaption><b>圖 10</b>玩具被找到的勝算比（logistic regression，534 件）。實心點的 95% 信賴區間不跨過 1。</figcaption></figure>
+<p><b>控制實驗。</b>為了排除玩具種類的影響，我們取 241 件鮮豔玩具（150 張照片），形狀與背景不變，只在 CIELAB 中改顏色：米色設為 C* = 12、色相 85°；低明暗對比則把 L* 壓縮為原本的 35%。結果見圖 11。</p>
+<figure><img src="fig/detection.svg" alt="五種條件下的找到率"><figcaption><b>圖 11</b>控制實驗中的找到率。同一批玩具在五種條件下的結果（241 件、150 張照片）。</figcaption></figure>
+<p>只看原圖時，整張變米色使找到率下降 8 個百分點 [3, 13]，只降低明暗對比下降 6 個百分點 [0, 12]，<b>兩者同時出現則下降 21 個百分點 [14, 28]</b>，點估計大於兩者相加。這正是奶油色房間的情況。加入增強版後，這個條件的找到率由 53% [45, 61] 提高到 68% [61, 76]，與原圖的差距縮小到 10 個百分點 [4, 15]。</p>
+<p><b>與其他設定比較。</b>表 3 是另外依照片編號分出的報告用一半資料（未改色）。提高解析度沒有幫助；把信心門檻降到 0.02 的找到率也很高，但每張多出約 4 個框，畫面會變雜亂。在米色且低對比的條件下，降低門檻只能達到 63% [55, 71]，不如兩次偵測。</p>
+<div class="tbl"><table>
+<caption><b>表 3</b>不同偵測設定的找到率（未改色的照片）</caption>
+<tr><th>設定</th><th class="n">找到率 % [95% CI]</th><th class="n">框／張</th><th class="n">秒／張</th></tr>
+<tr><td>原圖，門檻 0.05</td><td class="n">72 [64, 79]</td><td class="n">6.4</td><td class="n">0.02</td></tr>
+<tr><td>原圖，門檻 0.03</td><td class="n">76 [69, 83]</td><td class="n">7.7</td><td class="n">0.02</td></tr>
+<tr><td>原圖，門檻 0.02</td><td class="n">79 [72, 86]</td><td class="n">10.3</td><td class="n">0.02</td></tr>
+<tr><td>解析度 960</td><td class="n">64 [56, 71]</td><td class="n">6.4</td><td class="n">0.03</td></tr>
+<tr><td><b>原圖＋增強版（採用）</b></td><td class="n">76 [69, 83]</td><td class="n">7.4</td><td class="n">0.07</td></tr>
+</table></div>
+<p>在團隊自己的 85 張照片中，完全找不到物品的照片從 8 張減少到 4 張。</p>
+
+<h3>4.5　育兒問答</h3>
+<p>圖 12 比較各種檢索線索在 17 題保留題目上的表現。只用 BM25 時，家長的說法與研究用語不同，正確段落常排不到前面（recall@1 為 0.24）；完整方法的 recall@1 為 0.71、MRR@8 為 0.75。題數少，各方法的信賴區間仍有重疊。換用大 5 至 24 倍的向量模型（multilingual-e5-small、bge-m3）沒有更好。</p>
+<figure><img src="fig/retrieval.svg" alt="檢索消融實驗"><figcaption><b>圖 12</b>檢索方法的消融實驗（保留的 17 題）。由上而下逐步加入線索。</figcaption></figure>
+<div class="tbl"><table>
+<caption><b>表 4</b>問答的整體結果（本地模式）</caption>
+<tr><th></th><th class="n">調整用</th><th class="n">保留</th></tr>
+<tr><td>有答案的題目：有作答</td><td class="n">17/17</td><td class="n">17/17</td></tr>
+<tr><td>有答案的題目：引用到正確段落</td><td class="n">17/17</td><td class="n">13/17</td></tr>
+<tr><td>無答案的題目：正確拒答</td><td class="n">7/7</td><td class="n">7/7</td></tr>
+<tr><td>每題時間（中位數，RTX 4050）</td><td class="n">1.4 秒</td><td class="n">1.4 秒</td></tr>
+</table></div>
+<p>表 4 是包含模型在內的整體結果。保留題目中有 4 題引用了不夠切題的段落；由於畫面顯示的是原文，錯誤會是「答非所問」，而不是編造的內容。Gemini 模式因使用額度限制只完成調整用的一半（17 題都引用到正確段落，7 題全部拒答），因此不與本地模式比較。</p>
+<p>我們也試過用自然語言推論模型（mDeBERTa）自動檢查「段落是否支持這句話」。在測試句中，它刪掉 10 句正確句子中的 6 句，又放過 10 句錯誤句子中的 1 句，所以沒有採用。</p>
+
+<h2>5　討論與限制</h2>
+<ul>
+<li><b>偵測受環境影響。</b>目前使用的模型在光線不穩定的環境下輸出不穩定，容易找不到物體或是顏色判斷錯誤。</li>
+<li><b>育兒問答限制。</b>目前模型只支援與此研究相關的顏色與視覺發展問答，其他育兒問題需要進一步收集研究資料。</li>
+<li><b>試用樣本少。</b>目前無法說明介面是否真的幫助家長做決定。</li>
+</ul>
+<p><b>倫理與隱私。</b>伺服器不保留照片，觀察紀錄只存在使用者的手機。使用 Gemini 時，介面會先說明照片將傳送到外部服務。系統明確標示結果不是醫療或發展評估。</p>
+
+<h2>6　結論與未來工作</h2>
+<p>我們把嬰幼兒色彩視覺的研究資料，轉成家長用手機就能操作的配色評估工具，並讓每個判斷都能追溯到量測值或研究出處。未來希望能提升偵測正確性與穩定度，以及擴充問答涵蓋的育兒主題並邀請家長試用。</p>
+
+<h2>參考文獻</h2>
+<ol class="refs" lang="en">
+<li>A. E. Skelton, J. Maule, and A. Franklin. Infant color perception: Insight into perceptual development. <i>Child Development Perspectives</i>, 16(2):90–95, 2022.</li>
+<li>T. J. Newman, P. McAdams, K. Terry, T. Potter, and A. Franklin. The role of color, contrast, and spatial complexity in infants’ visual engagement with board and picture book images. <i>Journal of Experimental Child Psychology</i>, 266:106472, 2026.</li>
+<li>J. Maule, A. E. Skelton, and A. Franklin. The development of color perception and cognition. <i>Annual Review of Psychology</i>, 74:87–111, 2023.</li>
+<li>T. Cheng, L. Song, Y. Ge, W. Liu, X. Wang, and Y. Shan. YOLO-World: Real-time open-vocabulary object detection. In <i>CVPR</i>, pp. 16901–16911, 2024.</li>
+<li>A. Radford et al. Learning transferable visual models from natural language supervision. In <i>ICML</i>, 2021.</li>
+<li>A. Kirillov et al. Segment anything. In <i>ICCV</i>, pp. 3992–4003, 2023.</li>
+<li>C. Zhang et al. Faster segment anything: Towards lightweight SAM for mobile applications. arXiv:2306.14289, 2023.</li>
+<li>P. Lewis et al. Retrieval-augmented generation for knowledge-intensive NLP tasks. In <i>NeurIPS</i>, 2020.</li>
+<li>S. Robertson and H. Zaragoza. The probabilistic relevance framework: BM25 and beyond. <i>Foundations and Trends in Information Retrieval</i>, 2009.</li>
+<li>G. V. Cormack, C. L. A. Clarke, and S. Büttcher. Reciprocal rank fusion outperforms Condorcet and individual rank learning methods. In <i>SIGIR</i>, pp. 758–759, 2009.</li>
+<li>K. Zuiderveld. Contrast limited adaptive histogram equalization. In <i>Graphics Gems IV</i>, pp. 474–485, 1994.</li>
+<li>G. Sharma, W. Wu, and E. N. Dalal. The CIEDE2000 color-difference formula: Implementation notes, supplementary test data, and mathematical observations. <i>Color Research &amp; Application</i>, 30(1):21–30, 2005.</li>
+<li>S. Bai et al. Qwen2.5-VL technical report. arXiv:2502.13923, 2025.</li>
+<li>S. Xiao et al. C-Pack: Packed resources for general Chinese embeddings. In <i>SIGIR</i>, pp. 641–649, 2024.</li>
+<li>A. Kuznetsova et al. The Open Images dataset V4. <i>International Journal of Computer Vision</i>, 128:1956–1981, 2020.</li>
+</ol>
+</div>
+
+<section class="work">
+<h2>分工內容與佔比</h2>
+<table>
+<tr><th>姓名</th><th>分工內容</th><th class="n">佔比</th></tr>
+<tr><td>黃新勝</td><td><b>鮮奶採買, 柏志的愛徒, 哲榮的白月光</b></td><td class="n">16.6 %</td></tr>
+<tr><td>田俊騏</td><td>黃新勝的組員</td><td class="n">16.6 %</td></tr>
+<tr><td>陳妤函</td><td>黃新勝的組員</td><td class="n">16.6 %</td></tr>
+<tr><td>江善有</td><td>黃新勝的組員</td><td class="n">16.6 %</td></tr>
+<tr><td>陳郁翔</td><td>黃新勝的組員</td><td class="n">16.6 %</td></tr>
+<tr><td>林威佑</td><td>黃新勝的組員</td><td class="n">16.6 %</td></tr>
+<tr class="sum"><td colspan="2">合計</td><td class="n">100%</td></tr>
+</table>
+</section>
+</body>
+</html>
