@@ -247,7 +247,7 @@
 
         <details class="disclosure method-more">
         <summary>看完整流程</summary>
-        <p class="method-lede">物件偵測和分割用現成的預訓練模型，顏色用色彩科學量測，判斷交給幼教系訂的規則。我們拿標註資料訓練和評估的，是色名分類與低彩度門檻。</p>
+        <p class="method-lede">先找出照片中的物件，再量測顏色與背景對比，依孩子的月齡產生判定與提醒。偵測與分割使用預訓練模型，色名分類另以標註資料訓練；明顯程度則依量測值與研究資料整理的規則計算。</p>
         <ol class="flow" aria-label="分析流程">
           <li style="--i: 0; --k: var(--cat-red)">
             <span class="flow-dot" aria-hidden="true"></span>
@@ -271,7 +271,7 @@
             </div>
             <span class="flow-n">01</span>
             <h3>找出物件</h3>
-            <p>YOLO-World 依文字提示找出候選物件，MobileSAM 再依框或點選切出遮罩。房間裡物件重疊時，較小的那件優先。</p>
+            <p>YOLO-World 依文字提示找出物件，MobileSAM 再依偵測框切出物件遮罩。漏找的物件可由使用者點選補上。</p>
             <ul class="flow-tags"><li>YOLO-World</li><li>MobileSAM</li></ul>
           </li>
           <li style="--i: 1; --k: var(--cat-yellow)">
@@ -281,9 +281,9 @@
               <div class="wb-cast"></div>
             </div>
             <span class="flow-n">02</span>
-            <h3>校正顏色</h3>
-            <p>先把 sRGB 轉成線性 RGB 再做白平衡，有灰卡就用灰卡校正，沒有就用 shades-of-gray。目前接在房間評估的後端。</p>
-            <ul class="flow-tags"><li>線性 RGB</li><li>灰卡</li></ul>
+            <h3>校正顏色（選用）</h3>
+            <p>房間評估可在線性 RGB 空間做白平衡，使用灰卡或演算法減少光源色偏。預設不校正，保留原圖顏色。</p>
+            <ul class="flow-tags"><li>線性 RGB</li><li>白平衡</li></ul>
           </li>
           <li style="--i: 2; --k: var(--cat-green)">
             <span class="flow-dot" aria-hidden="true"></span>
@@ -313,7 +313,7 @@
             </div>
             <span class="flow-n">03</span>
             <h3>量測顏色</h3>
-            <p>轉成 CIELAB／LCh，取遮罩內第 80 百分位的 C* 當主要彩度。主色用 Lab k-means 找（k ≤ 6，ΔE00 &lt; 10 的合併，只留佔比 &gt; 5%），再算物件和外圍環帶的 ΔE00 與 WCAG 亮度對比。每塊主色的名稱由 logistic regression 判斷。</p>
+            <p>在 CIELAB 空間量測彩度，並計算物件與背景的色差、亮度對比。k-means 擷取主色，再由 logistic regression 判斷色名。</p>
             <ul class="flow-tags"><li>CIELAB</li><li>k-means</li><li>ΔE00</li></ul>
           </li>
           <li style="--i: 3; --k: var(--cat-blue)">
@@ -334,8 +334,8 @@
             </div>
             <span class="flow-n">04</span>
             <h3>套用規則</h3>
-            <p>stages.json 裡的門檻是低彩度 20、鮮豔 40、與背景色差 15、亮度對比 1.5。偵測到的條件依月齡算出明顯程度，再對到幼教系寫的提醒卡。</p>
-            <ul class="flow-tags"><li>stages.json</li><li>規則引擎</li></ul>
+            <p>依月齡調整彩度與明暗對比的判讀，分為明顯、普通或不太明顯。再依量測條件與研究資料，產生附出處的提醒卡。</p>
+            <ul class="flow-tags"><li>月齡</li><li>研究規則</li></ul>
           </li>
           <li style="--i: 4; --k: var(--cat-purple)">
             <span class="flow-dot" aria-hidden="true"></span>
@@ -346,7 +346,7 @@
             </div>
             <span class="flow-n">05</span>
             <h3>寶寶視角</h3>
-            <p>在手機瀏覽器上計算。依月齡視力做低通濾波，a* 和 b* 分開衰減，再扣掉彩度閾值、降低對比，參數同樣放在 stages.json。</p>
+            <p>在瀏覽器中依月齡模擬視力、紅綠與藍黃辨色能力，調整模糊程度、彩度與對比，供家長對照寶寶與成人的視覺差異。</p>
             <ul class="flow-tags"><li>瀏覽器端</li><li>示意</li></ul>
           </li>
         </ol>

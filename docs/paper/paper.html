@@ -95,9 +95,10 @@ li.cont { list-style: none; }
 <h3>3.1　整體架構</h3>
 <p>系統由手機瀏覽器與兩個後端容器組成（圖 1）。手機負責拍照、設定月齡與顯示結果；<code>api</code> 容器執行偵測、分割與色彩分析；<code>vlm</code> 容器執行視覺語言模型與問答。分開部署可以讓兩者的模型大小與套件互不影響。設計原則是<b>顏色由量測決定，語言模型只負責說明</b>：語言模型不能改變量測值或明顯程度的判定。</p>
 <figure class="wide"><img src="fig/architecture.svg" alt="系統架構圖" style="width:88%;margin:auto"><figcaption><b>圖 1</b>系統架構圖（伺服器不保留照片，只有選用 Gemini 時，照片或問題才會傳到外部服務）</figcaption></figure>
-<figure class="wide"><img src="fig/pipeline.svg" alt="照片分析流程圖"><figcaption><b>圖 2</b>照片分析流程圖（藍色是學習模型，灰色是結果可重現的計算，綠色是由幼教系研究資料整理的規則）</figcaption></figure>
+<figure class="wide"><img src="fig/pipeline.svg" alt="照片分析流程圖"><figcaption><b>圖 2（a）</b>照片分析流程圖（藍色是學習模型，灰色是結果可重現的計算，綠色是由幼教系研究資料整理的規則）</figcaption></figure>
+<figure class="wide"><img src="fig/pipeline-web.png" alt="網站分析流程截圖：找出物件、選用白平衡校正、量測顏色、套用月齡規則與寶寶視角模擬"><figcaption><b>圖 2（b）</b>網站「看完整流程」的五步驟說明。白平衡為房間評估的選用功能，預設不校正；寶寶視角由瀏覽器模擬，供視覺差異示意。</figcaption></figure>
 
-<p>一張照片的處理流程如圖 2。單件分析與房間評估共用同一套偵測、分割與色彩分析，差別在房間評估會再把所有物品彙整成房間報告。</p>
+<p>一張照片的處理流程如圖 2（a），網站上的五步驟說明如圖 2（b）。單件分析與房間評估共用同一套偵測、分割與色彩分析，差別在房間評估會再把所有物品彙整成房間報告。</p>
 
 <h3>3.2　物件擷取</h3>
 <p>我們用 27 個英文提示詞（如 crib、stacking rings、stuffed animal）驅動 YOLO-World（<code>yolov8s-worldv2</code>），信心門檻設為 0.05，並採用不分類別的 NMS，避免同一件物品以不同名稱重複出現。偵測框交給 MobileSAM 產生遮罩；漏找的物品可以由使用者點選加入。遮罩重疊時，像素歸給較小的物件，例如沙發上的玩具。</p>
@@ -245,7 +246,7 @@ li.cont { list-style: none; }
 <table>
 <tr><th>姓名</th><th>分工內容</th><th class="n">佔比</th></tr>
 <tr><td>黃新勝</td><td><b>鮮奶採買, 柏志的愛徒, 哲榮的白月光</b></td><td class="n">16.6 %</td></tr>
-<tr><td>田俊騏</td><td>黃新勝的組員</td><td class="n">16.6 %</td></tr>
+<tr><td>田俊騏</td><td>系統與技術流程設計、色名分類實驗、網頁介面和專案設計動畫、介紹</td><td class="n">16.6 %</td></tr>
 <tr><td>陳妤函</td><td>黃新勝的組員</td><td class="n">16.6 %</td></tr>
 <tr><td>江善有</td><td>黃新勝的組員</td><td class="n">16.6 %</td></tr>
 <tr><td>陳郁翔</td><td>黃新勝的組員</td><td class="n">16.6 %</td></tr>
