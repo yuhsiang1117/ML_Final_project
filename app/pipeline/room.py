@@ -105,16 +105,45 @@ def analyze_room(rgb: np.ndarray, age: int, points: list[list[float]], config: d
 
     # 3. one owner per pixel
     label_map, objs = _resolve_overlaps(cands, (H, W))
+    return _measure_room(rgb01, wb_info, label_map, objs, age, config)
+
+
+def remeasure_room(rgb: np.ndarray, age: int, labels: bytes, objects: list[dict], config: dict,
+                   wb: str = "none", card_box: list[float] | None = None) -> dict:
+    """Use the edited, exclusive masks directly. IDs are 1-based, zero is background."""
+    rgb = _resize(rgb)
+    h, w = rgb.shape[:2]
+    if len(labels) != h * w:
+        raise ValueError("分區圖尺寸與照片不符")
+    label_map = np.frombuffer(labels, dtype=np.uint8).reshape(h, w)
+    counts = np.bincount(label_map.ravel(), minlength=len(objects) + 1)
+    if len(counts) != len(objects) + 1 or np.any(counts[1:] < 20):
+        raise ValueError("分區編號錯誤或範圍太小")
+    rgb01, wb_info = white_balance(rgb.astype(np.float32) / 255.0, wb, card_box)
+    return _measure_room(rgb01, wb_info, label_map, objects, age, config)
+
+
+def _measure_room(rgb01, wb_info, label_map, objs, age, config):
+    H, W = label_map.shape
+    total = H * W
 
     # 4. per-object colour analysis
     lab = image_lab(rgb01)
     lin = to_linear(rgb01)
     objects = []
     for idx, o in enumerate(objs, start=1):
-        ys, xs = np.nonzero(o["mask"])
-        res = analyze_region(lab, lin, o["mask"], config)
+        mask = label_map == idx
+        ys, xs = np.nonzero(mask)
+        res = analyze_region(lab, lin, mask, config)
+        label = o["label"]
+        if o["source"] in ("manual", "merged"):
+            shares = {}
+            for c in res["colors"]:
+                shares[c["name"]] = shares.get(c["name"], 0) + c["ratio"]
+            main = max(shares, key=shares.get)
+            label = "多色物件" if len(shares) > 1 and shares[main] <= 0.5 else main.removesuffix("色") + "色物品"
         objects.append({
-            "id": idx, "label": o["label"], "label_en": o["label_en"], "source": o["source"],
+            "id": idx, "label": label, "label_en": o["label_en"], "source": o["source"],
             "score": round(o["score"], 3),
             "bbox": [round(xs.min() / W, 4), round(ys.min() / H, 4),
                      round((xs.max() - xs.min() + 1) / W, 4), round((ys.max() - ys.min() + 1) / H, 4)],
@@ -127,7 +156,8 @@ def analyze_room(rgb: np.ndarray, age: int, points: list[list[float]], config: d
     C_img = chroma(lab)
     obj_px = label_map > 0
     obj_area = float(obj_px.sum()) or 1.0
-    weights = {o["id"]: float((label_map == o["id"]).sum()) for o in objects}
+    counts = np.bincount(label_map.ravel())
+    weights = {o["id"]: float(counts[o["id"]]) for o in objects}
 
     cat_share: dict[str, float] = {}
     palette_in = []

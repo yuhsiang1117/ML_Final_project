@@ -8,7 +8,7 @@
   <meta name="theme-color" content="#151411" media="(prefers-color-scheme: dark)">
   <meta name="description" content="拍一張玩具或嬰兒房的照片，看看顏色對寶寶現在的視覺發展明不明顯，以及在寶寶眼中的樣子。">
   <title>米色寶寶色彩篩選器</title>
-  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/style.css?v=room-count-5">
   <script>
     // English is chosen: hide the page until js/i18n.js has swapped the text (or show it anyway if that never runs).
     try {
@@ -40,6 +40,18 @@
       var t = document.getElementById("toast");
       if (t) { t.textContent = "網頁有檔案沒載入成功，請重新整理再試一次。 Some files did not load. Please refresh."; t.classList.add("show"); }
     }, true);
+  </script>
+  <!-- Keep the room editor and its API/label-map dependencies on the same release,
+       including when other screens import api.js first. -->
+  <script type="importmap">
+    {
+      "imports": {
+        "./js/room.js": "./js/room.js?v=room-count-5",
+        "./js/en.js": "./js/en.js?v=room-count-5",
+        "./js/api.js": "./js/api.js?v=remeasure-1",
+        "./js/mock-room.js": "./js/mock-room.js?v=room-count-5"
+      }
+    }
   </script>
   <script type="module" src="js/app.js"></script>
 </head>
@@ -738,21 +750,48 @@
       <div class="screen-head">
         <p class="eyebrow">房間評估</p>
         <h2 class="screen-title">這個房間的顏色</h2>
-        <p class="muted" id="roomHint"></p>
+        <div class="room-overview">
+          <p class="muted" id="roomHint"></p>
+          <button class="btn btn-secondary btn-sm" id="roomRescan" aria-label="再拍一間"><svg class="lucide" aria-hidden="true"><use href="icons.svg#camera"/></svg><span class="btn-text">再拍一間</span></button>
+        </div>
       </div>
 
       <div class="split split-wide">
         <div class="split-aside">
           <div class="photo-stage">
-            <canvas id="roomCanvas" aria-label="房間照片，點物品看細節，點空白處加入沒被找到的物品"></canvas>
+            <canvas id="roomCanvas" aria-label="房間照片，點編號看詳情。按「單擊補選」後，點一下漏掉的物品中央。"></canvas>
             <div id="roomStatus" class="stage-status" hidden></div>
           </div>
           <div class="room-tools">
             <div id="roomMode" class="segmented" role="radiogroup" aria-label="照片標示方式">
-              <button role="radio" data-mode="level" aria-checked="true">標示明顯程度</button>
-              <button role="radio" data-mode="outline" aria-checked="false">只看輪廓</button>
+              <button role="radio" data-mode="level" aria-checked="true">明顯程度</button>
+              <button role="radio" data-mode="regions" aria-checked="false" tabindex="-1">分區檢視</button>
             </div>
-            <button class="link small" id="roomClearPoints" hidden>清除點選加入的物品</button>
+          </div>
+          <div class="room-edit">
+            <div id="regionActions">
+              <button class="btn btn-secondary btn-sm" id="tapStart" aria-controls="roomCanvas tapActions"><svg class="lucide" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 2v3M2 9h3M3.8 3.8 6 6M14 6l2.2-2.2M6 14l-2.2 2.2"/><path d="m9 9 12 4.5-5 2.5-2.5 5Z"/></svg>單擊補選</button>
+              <button class="btn btn-secondary btn-sm" id="regionStart"><svg class="lucide" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 15C3 13 2 9 5 6c3-3 11-4 15 1s0 10-5 11c-2 .5-4 .5-6 0" stroke-dasharray="3 3"/><circle cx="6.5" cy="17" r="2.7"/><path d="M8 19.3Q10 22 13 21"/></svg>圈選物件</button>
+              <button class="btn btn-secondary btn-sm" id="mergeStart"><svg class="lucide" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h9a1 1 0 0 1 1 1v4h5a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1h-9a1 1 0 0 1-1-1v-5H4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1Z"/><path d="M9 14V9h5v5H9" stroke-dasharray="2 3"/></svg>合併分區</button>
+            </div>
+            <div id="tapActions" hidden>
+              <span role="status">點一下漏掉的物品中央</span>
+              <button class="link small" id="tapCancel">取消</button>
+            </div>
+            <div id="mergeActions" hidden>
+              <button class="btn btn-primary btn-sm" id="mergeApply" disabled>合併並重算</button>
+              <button class="link small" id="mergeCancel">取消</button>
+              <span id="mergeSelection" role="status"></span>
+            </div>
+            <div id="regionDrawing" hidden>
+              <button class="btn btn-primary btn-sm" id="regionApply" disabled>完成並重算</button>
+              <button class="link small" id="regionBack" disabled><svg class="lucide" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4 3 10l6 6M3 10h11a6 6 0 0 1 0 12h-3"/></svg>復原上一步</button>
+              <button class="link small" id="regionCancel">取消</button>
+            </div>
+            <div class="room-feedback">
+              <p id="regionHint" class="muted" role="status"></p>
+              <button class="link small" id="regionUndo" hidden><svg class="lucide" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4 3 10l6 6M3 10h11a6 6 0 0 1 0 12h-3"/></svg>復原</button>
+            </div>
           </div>
         </div>
 
@@ -837,9 +876,6 @@
 
       <p class="disclaimer">物品由 AI 自動偵測與切割，可能有遺漏或切得不完整，顏色量測也還沒做白平衡校正。本工具提供色彩參考，不是醫療或發展評估。</p>
 
-      <div class="bottom-bar">
-        <button class="btn btn-primary" id="roomRescan" aria-label="再拍一間"><svg class="lucide" aria-hidden="true"><use href="icons.svg#camera"/></svg><span class="btn-text">再拍一間</span></button>
-      </div>
     </section>
 
     <!-- ───────────── 育兒問答 ───────────── -->
