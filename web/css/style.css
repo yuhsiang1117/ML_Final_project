@@ -1215,6 +1215,9 @@ body:has(#homeMode [value="room"]:checked) .lens > * { translate: -14% 0; scale:
   background: var(--surface-2); border: 1px solid var(--line);
 }
 .photo-stage canvas { max-height: max(240px, 100svh - 350px); cursor: crosshair; touch-action: manipulation; }
+#roomCanvas.drawing { touch-action: none; -webkit-touch-callout: none; user-select: none; }
+#roomCanvas.adding { cursor: crosshair; outline: 3px solid var(--accent); outline-offset: -3px; }
+#roomCanvas:not(.adding):not(.drawing) { cursor: pointer; }
 @media (max-width: 559px) {
   .photo-stage { justify-self: center; margin-inline: 0; border: 0; border-radius: 16px; }
   .photo-stage canvas { max-width: calc(100vw - 16px); max-height: max(180px, 100svh - var(--around, 300px) - env(safe-area-inset-top)); }
@@ -1584,8 +1587,84 @@ body:has(#homeMode [value="room"]:checked) .lens > * { translate: -14% 0; scale:
 .disclaimer { font-size: .82rem; color: var(--muted); text-align: center; margin: 28px auto 8px; max-width: 46em; }
 
 /* ───────────────────────── Room ───────────────────────── */
-.room-tools { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
-.room-tools .segmented { margin: 0; }
+.room-overview { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 8px; }
+.room-overview #roomHint { margin: 0; display: flex; align-items: center; gap: 7px; }
+#roomHint:not(:empty)::before {
+  content: "\2713" / ""; display: inline-grid; place-items: center; flex: none;
+  width: 1.32em; height: 1.32em; border-radius: 50%; font: 800 .8em/1 system-ui;
+  background: var(--good); color: light-dark(#fff, #102218);
+}
+#roomRescan { flex: none; min-width: 44px; min-height: 44px; }
+.room-tools {
+  display: flex; align-items: center; justify-content: center; gap: 12px;
+  width: min(100%, 390px); justify-self: center;
+}
+.room-tools .segmented {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+  flex: 1; min-width: 0; max-width: 280px; margin: 0; gap: 0; padding: 3px;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 999px;
+}
+.room-tools .segmented button {
+  min-width: 0; min-height: 44px; padding: 4px 6px; font-size: .9rem;
+  color: var(--ink-2); border-color: transparent; background: transparent;
+}
+.room-tools .segmented button[aria-checked="true"] {
+  color: var(--paper); background: var(--ink); font-weight: 650;
+}
+@media (hover: hover) {
+  .room-tools .segmented button[aria-checked="false"]:hover:not(:disabled) { background: var(--surface-2); }
+}
+.room-edit { width: min(100%, 480px); justify-self: center; text-align: center; }
+.room-edit > div { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 12px; }
+.room-edit > div[hidden] { display: none; }
+.room-edit button { min-height: 44px; }
+.room-edit .link { display: inline-flex; align-items: center; justify-content: center; gap: 5px; padding-inline: 6px; }
+.room-edit .link[hidden] { display: none; }
+.room-edit .lucide { flex: none; width: 19px; height: 19px; }
+@media (prefers-color-scheme: dark) and (min-width: 960px) {
+  .room-edit .lucide { width: 23px; height: 23px; stroke-width: 2.2; color: var(--ink); }
+}
+.room-edit .btn-secondary { border-radius: 12px; }
+.room-edit #tapActions {
+  width: fit-content; max-width: 100%; margin-inline: auto; padding-inline: 14px 6px;
+  border-radius: 12px; background: var(--accent-soft); color: var(--ink); font-size: .9rem;
+}
+.room-edit #tapCancel { min-width: 44px; color: inherit; }
+.room-edit .btn-primary:not(:disabled) { background: var(--accent); color: var(--accent-ink); }
+@media (max-width: 420px) {
+  .room-edit > div { gap: 4px 8px; }
+  .room-edit .btn { padding-inline: 9px; gap: 5px; }
+  .room-edit .link { font-size: .86rem; }
+}
+.room-edit p { margin: 6px 0 0; font-size: .87rem; line-height: 1.6; }
+.room-edit p:empty { display: none; }
+.room-edit .room-feedback { gap: 0 10px; margin-top: 4px; }
+.room-edit .room-feedback:has(p:empty):not(:has(button:not([hidden]))) { display: none; }
+.room-feedback #regionHint { margin: 0; }
+.room-feedback .link { font-size: .87rem; }
+@media (max-width: 559px) {
+  /* Allow for the record, age and language controls to the right of the title. */
+  body:has(#modeBadge[hidden]) .screen-room .screen-title { margin-inline-end: 154px; }
+  #roomRescan { padding: 0; width: 44px; }
+  .screen-room .photo-stage canvas {
+    max-height: max(180px, 100svh - 275px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  }
+}
+@media (max-width: 359px) {
+  .room-tools .segmented button { padding-inline: 2px; font-size: .83rem; }
+  .room-edit > div { column-gap: 5px; }
+  .room-edit .btn { padding-inline: 7px; font-size: .82rem; }
+  .room-edit #regionActions .btn { padding-inline: 5px; gap: 3px; }
+}
+@media (min-width: 960px) {
+  .screen-room .photo-stage canvas { max-height: max(240px, 100svh - 370px); }
+}
+#mergeSelection { font-weight: 600; font-size: .9rem; overflow-wrap: anywhere; }
+#roomObjects .merge-choice { width: 100%; text-align: start; color: inherit; }
+#roomObjects .merge-choice[aria-pressed="true"] { background: var(--accent-soft); box-shadow: inset 4px 0 var(--accent); }
+#roomObjects .merge-choice[aria-pressed="true"] .obj-num::before { content: "✓"; position: absolute; top: -9px; right: -7px; background: var(--ink); color: var(--paper); border-radius: 50%; width: 17px; line-height: 17px; text-align: center; }
+#roomObjects .merge-choice .obj-num { position: relative; }
+#roomObjects .obj-num { background: var(--region-color, var(--lvl)); }
 .room-counts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .room-counts .count {
   display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border-radius: 999px;
@@ -1609,7 +1688,7 @@ body:has(#homeMode [value="room"]:checked) .lens > * { translate: -14% 0; scale:
 .obj:last-child { border-bottom: 1px solid var(--line); }
 @media (hover: hover) { .obj:hover { background: color-mix(in srgb, var(--surface-2) 50%, transparent); } }
 .obj.selected { background: color-mix(in srgb, var(--lvl-soft) 70%, transparent); box-shadow: inset 4px 0 0 var(--lvl); }
-.obj > summary {
+.obj > summary, .obj.merge-choice {
   display: grid; grid-template-columns: 28px 56px minmax(0, 1fr); gap: 12px; align-items: center;
   padding: 10px 10px 10px 12px; cursor: pointer; list-style: none;
 }

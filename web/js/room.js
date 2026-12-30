@@ -3,6 +3,7 @@
 // lets the user tap objects (details) or empty spots (add a missed object), and renders the report.
 
 import * as api from "./api.js";
+import { addTappedRegion, mergeRegions, outlineObject } from "./mock-room.js";
 import { createBabyView } from "./babyview.js";
 import { createOverlay, reducedMotion, revealResult } from "./motion.js";
 import {
@@ -16,10 +17,25 @@ const CAT_HEX = { 紅: "#D7263D", 黃: "#F4C20D", 綠: "#2BA84A", 藍: "#1B6CA8"
 const hexToRgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
 
 export function initRoom({ state, show, showLoading, getConfig, setMock }) {
-  const room = { image: null, work: null, points: [], result: null, labels: null, selected: null, mode: "level" };
+  const room = { image: null, work: null, points: [], result: null, labels: null, selected: null, mode: "level", edits: [] };
+  let adding = false;
+  let vertices = null;
+  let merging = null;
+  const strokes = [];
+  let pen = null;
+  let frame = 0;
+  const regionColors = ["#b52d64", "#0069b4", "#148059", "#a25300", "#7139bc", "#007b85",
+    "#ae381f", "#4e6d1b", "#4352b6", "#966124", "#952e97", "#265b73"];
+  const regionColor = (id) => regionColors[(id - 1) % regionColors.length];
   const baby = createBabyView($("#roomBaby"), getConfig);
   let roomRun = 0;
-  let taps = room.points;
+  function setMeasuring(active, message = "正在重新計算色彩與對比…") {
+    const status = $("#roomStatus");
+    if (active) status.textContent = message;
+    status.hidden = !active;
+    $(".room-edit").inert = active;
+    $("#roomObjects").inert = active;
+  }
   const box = $("#objSheet");
   const oneColumn = matchMedia("(max-width: 959px)");
   let restY = null; // where the page was before it made room for the sheet
@@ -28,8 +44,8 @@ export function initRoom({ state, show, showLoading, getConfig, setMock }) {
 
   async function start(src, revoke = false) {
     const run = ++roomRun;
-    taps = room.points;
-    $("#roomStatus").hidden = true;
+    adding = false;
+    setMeasuring(false);
     let image;
     try {
       image = toCanvas(await loadImage(src), MAX_SIDE);
@@ -47,6 +63,9 @@ export function initRoom({ state, show, showLoading, getConfig, setMock }) {
       if (stale()) return stop(false);
       stop();
       room.selected = null;
+      room.edits = [];
+      merging = null;
+      vertices = null;
       apply(res, image, []);
       history.replaceState({ ...history.state, screen: "room" }, "");
       show("room", false);
@@ -59,23 +78,25 @@ export function initRoom({ state, show, showLoading, getConfig, setMock }) {
     }
   }
 
-  /** Re-run with the current taps (stays on the room screen). */
-  async function rerun(points, message) {
+  async function addPoint(x, y) {
     const run = ++roomRun;
     const image = room.image;
-    taps = points;
-    const status = $("#roomStatus");
-    status.textContent = message;
-    status.hidden = false;
+    setMeasuring(true, "切出你點選的物件…");
     try {
-      const res = await analyze(image, points);
-      if (run === roomRun) apply(res, image, points);
+      const res = await analyze(image, [[x, y]]);
+      if (run !== roomRun) return;
+      if (res.width !== room.result.width || res.height !== room.result.height || !!res.mock !== !!room.result.mock) {
+        throw new Error("分析模式已變更，請重新載入照片。");
+      }
+      const id = res.labels[Math.floor(y * res.height) * res.width + Math.floor(x * res.width)];
+      const added = res.objects.find(o => o.id === id && o.source === "tap");
+      if (!added) return toast("沒能切出這件物品，請改用「圈選物件」。");
+      await commitEdit(addTappedRegion, { labels: res.labels, added }, [...room.points, [x, y]]);
     } catch (e) {
       if (run !== roomRun) return;
-      taps = room.points;
       toast(e.message);
     } finally {
-      if (run === roomRun) status.hidden = true;
+      if (run === roomRun) setMeasuring(false);
     }
   }
 
@@ -93,16 +114,51 @@ export function initRoom({ state, show, showLoading, getConfig, setMock }) {
     const W = res.width, H = res.height;
     room.work = el("canvas", { width: W, height: H });
     room.work.getContext("2d").drawImage(room.image, 0, 0, W, H);
-    if (room.selected && !res.objects.some((o) => o.id === room.selected)) {
-      room.selected = null;
-      sheet.shut();
-    }
+    room.selected = null;
+    sheet.shut();
     render();
   }
 
   /* ───────── overlay ───────── */
 
   const outlines = new WeakMap(); // label map -> its outline, so a tap does not search every pixel again
+
+  // Put the badge deep inside its own region, even for a ring or a merged sofa.
+  // Two chamfer passes approximate distance to the nearest boundary in O(W*H).
+  const badgeCache = new WeakMap();
+  function badgeCenters(labels, W, H, objects) {
+    if (badgeCache.has(labels)) return badgeCache.get(labels);
+    const dist = new Uint16Array(labels.length);
+    const centers = new Map();
+    for (let i = 0; i < labels.length; i++) {
+      const id = labels[i], x = i % W;
+      if (!id) continue;
+      if (!x || i < W || x === W - 1 || i >= labels.length - W ||
+          labels[i - 1] !== id || labels[i + 1] !== id || labels[i - W] !== id || labels[i + W] !== id) continue;
+      dist[i] = Math.min(dist[i - 1] + 3, dist[i - W] + 3, dist[i - W - 1] + 4, dist[i - W + 1] + 4);
+    }
+    for (let i = labels.length - 1; i >= 0; i--) {
+      const id = labels[i];
+      if (!id) continue;
+      if (dist[i]) {
+        dist[i] = Math.min(dist[i], dist[i + 1] + 3, dist[i + W] + 3, dist[i + W - 1] + 4, dist[i + W + 1] + 4);
+      }
+      const best = centers.get(id);
+      if (best && dist[i] < best.depth) continue;
+      const [cx, cy] = objects[id - 1].centroid;
+      const x = i % W, y = Math.floor(i / W);
+      const offset = (x - cx * W) ** 2 + (y - cy * H) ** 2;
+      if (!best || dist[i] > best.depth || offset < best.offset) {
+        centers.set(id, { x, y, depth: dist[i], offset });
+      }
+    }
+    badgeCache.set(labels, centers);
+    return centers;
+  }
+
+  function badgeRadius(cv) {
+    return Math.max(Math.max(cv.width, cv.height) / 48, 11 * cssPx(cv));
+  }
 
   function drawOverlay() {
     const res = room.result, W = res.width, H = res.height, L = room.labels;
@@ -112,13 +168,19 @@ export function initRoom({ state, show, showLoading, getConfig, setMock }) {
     if (!cv.clientWidth) return;
     const ctx = cv.getContext("2d");
     ctx.drawImage(room.work, 0, 0);
+    if (vertices) {
+      drawPolygon(ctx, vertices, cssPx(cv));
+      return;
+    }
     const img = ctx.getImageData(0, 0, W, H), d = img.data;
     const stage = stageFor(getConfig(), state.age);
     const tint = { 0: null };
-    for (const o of res.objects) tint[o.id] = hexToRgb(LEVEL_COLORS[o.visibility[stage.id]]);
-    // Objects keep their true colours (this is a colour app); the visibility level is shown as a
-    // coloured outline, and the background is dimmed so the objects stand out.
-    const sel = room.selected, levelMode = room.mode === "level";
+    const sel = room.selected;
+    const regions = !!merging || room.mode === "regions";
+    const focus = merging?.size ? merging : sel ? new Set([sel]) : null;
+    for (const o of res.objects) {
+      tint[o.id] = hexToRgb(regions ? regionColor(o.id) : LEVEL_COLORS[o.visibility[stage.id]]);
+    }
     const R = Math.max(2, Math.round(Math.max(W, H) / 400)); // outline thickness
     const WHITE = [255, 255, 255];
     if (!outlines.has(L)) outlines.set(L, findOutline(L, W, H, R));
@@ -129,36 +191,41 @@ export function initRoom({ state, show, showLoading, getConfig, setMock }) {
         const i = y * W + x, id = L[i], p = i * 4;
         if (id) {
           if (outline[i]) { // object boundary
-            const c = levelMode ? tint[id] : WHITE;
+            const c = regions ? (focus && !focus.has(id) ? [45, 45, 45] : WHITE) : tint[id];
             d[p] = c[0]; d[p + 1] = c[1]; d[p + 2] = c[2];
             continue;
           }
         }
-        const dim = sel ? id !== sel : levelMode && !id;
+        if (regions && id && (!focus || focus.has(id))) {
+          for (let j = 0; j < 3; j++) d[p + j] = d[p + j] * 0.48 + tint[id][j] * 0.52;
+        }
+        const dim = focus ? !focus.has(id) : !id;
         if (dim) {
-          const k = sel ? 0.35 : 0.55;
+          const k = focus ? 0.35 : 0.55;
           d[p] *= k; d[p + 1] *= k; d[p + 2] *= k;
         }
       }
     }
     ctx.putImageData(img, 0, 0);
 
-    const r = Math.max(Math.max(W, H) / 48, 11 * cssPx(cv));
+    const badges = badgeCenters(L, W, H, res.objects);
+    const r = badgeRadius(cv);
     ctx.font = `700 ${r * 1.1}px system-ui, sans-serif`;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     for (const o of res.objects) {
-      const x = o.centroid[0] * W, y = o.centroid[1] * H;
+      const { x, y } = badges.get(o.id);
       ctx.beginPath();
       ctx.arc(x, y, r, 0, Math.PI * 2);
-      ctx.fillStyle = LEVEL_COLORS[o.visibility[stage.id]];
+      ctx.fillStyle = regions ? regionColor(o.id) : LEVEL_COLORS[o.visibility[stage.id]];
       ctx.fill();
-      ctx.lineWidth = r / 5;
+      ctx.lineWidth = merging?.has(o.id) ? r / 3 : r / 5;
       ctx.strokeStyle = "#fff";
       ctx.stroke();
       ctx.fillStyle = "#fff";
       ctx.fillText(String(o.id), x, y + r * 0.05);
     }
+    if (merging) return;
     for (const [px, py] of room.points) {
       ctx.beginPath();
       ctx.arc(px * W, py * H, r / 3, 0, Math.PI * 2);
@@ -167,22 +234,148 @@ export function initRoom({ state, show, showLoading, getConfig, setMock }) {
     }
   }
 
+  function drawPolygon(ctx, points, scale) {
+    const { width, height } = ctx.canvas;
+    ctx.beginPath();
+    for (const [x, y] of points) ctx.lineTo(x * width, y * height);
+    if (points.length >= 3) {
+      ctx.closePath();
+      ctx.fillStyle = "rgba(0, 148, 173, .32)";
+      ctx.fill("evenodd");
+    }
+    ctx.strokeStyle = "#123942";
+    ctx.lineWidth = 4 * scale;
+    ctx.stroke();
+    ctx.strokeStyle = "#fff";
+    ctx.lineWidth = 2 * scale;
+    ctx.stroke();
+    // Mark taps and the end of a stroke, keeping the freehand line visible.
+    for (const i of new Set([...strokes, points.length - 1])) {
+      if (i < 0) continue;
+      const [x, y] = points[i];
+      ctx.beginPath();
+      ctx.arc(x * width, y * height, 4 * scale, 0, 2 * Math.PI);
+      ctx.fillStyle = "#006e81";
+      ctx.fill();
+      ctx.stroke();
+    }
+  }
+
+  function updateEditor() {
+    const editing = !!vertices;
+    const busy = adding || editing || !!merging;
+    $("#tapActions").hidden = !adding;
+    $("#roomCanvas").classList.toggle("adding", adding);
+    $("#roomCanvas").classList.toggle("drawing", editing);
+    if (!editing) {
+      strokes.length = 0;
+      pen = null;
+      cancelAnimationFrame(frame);
+      frame = 0;
+    }
+    $("#regionActions").hidden = busy;
+    $("#mergeStart").disabled = room.result.objects.length < 2;
+    $("#mergeActions").hidden = !merging;
+    if (merging) {
+      $("#mergeApply").disabled = merging.size < 2;
+      $("#mergeSelection").textContent = merging.size
+        ? [...merging].sort((a, b) => a - b).map(id => "#" + id).join("、")
+        : "尚未選取";
+    }
+    $("#regionDrawing").hidden = !editing;
+    $("#regionBack").disabled = !vertices?.length;
+    $("#regionApply").disabled = !editing || vertices.length < 3;
+    $("#regionUndo").hidden = busy || !room.edits.length;
+    const mode = merging ? "regions" : room.mode;
+    $$("#roomMode button").forEach((b) => {
+      b.disabled = busy;
+      b.tabIndex = b.dataset.mode === mode ? 0 : -1;
+      b.setAttribute("aria-checked", String(b.dataset.mode === mode));
+    });
+    $("#regionHint").textContent = editing
+      ? "沿物件邊緣拖曳或逐點圈選，圈內會合成一件。"
+      : merging ? "點照片或清單選取至少兩區，再點一次取消選取。"
+      : adding ? ""
+      : room.edits.length ? ""
+      : !room.result.objects.length ? "請先按「單擊補選」或「圈選物件」。"
+      : "";
+  }
+
   function spotAt(e) {
     const rect = $("#roomCanvas").getBoundingClientRect();
     const x = (e.clientX - rect.left) / rect.width, y = (e.clientY - rect.top) / rect.height;
     const W = room.result.width, H = room.result.height;
     const inside = x >= 0 && x < 1 && y >= 0 && y < 1;
-    return { x, y, id: inside ? room.labels[Math.floor(y * H) * W + Math.floor(x * W)] : 0 };
+    if (!inside) return { x, y, id: 0 };
+    // Hit the actual pixel when adding, even if a nearby number overlaps it.
+    if (!vertices && !adding) {
+      const badges = badgeCenters(room.labels, W, H, room.result.objects);
+      const radius = badgeRadius($("#roomCanvas"));
+      for (const [id, center] of badges) {
+        if (Math.hypot(center.x - x * W, center.y - y * H) <= radius) return { x, y, id };
+      }
+    }
+    return { x, y, id: room.labels[Math.floor(y * H) * W + Math.floor(x * W)] };
+  }
+
+  function beginStroke(e) {
+    if (!vertices || pen || !e.isPrimary || e.button !== 0) return;
+    const canvas = e.currentTarget;
+    canvas.setPointerCapture(e.pointerId);
+    pen = { id: e.pointerId, rect: canvas.getBoundingClientRect() };
+    strokes.push(vertices.length);
+    trace(e);
+  }
+
+  function trace(e) {
+    if (pen?.id !== e.pointerId) return;
+    const { left, top, width, height } = pen.rect;
+    const x = Math.max(0, Math.min(1, (e.clientX - left) / width));
+    const y = Math.max(0, Math.min(1, (e.clientY - top) / height));
+    const last = vertices.at(-1);
+    if (last && Math.hypot((last[0] - x) * width, (last[1] - y) * height) < 4) return;
+    vertices.push([x, y]);
+    if (!frame) frame = requestAnimationFrame(() => {
+      frame = 0;
+      drawOverlay();
+    });
+  }
+
+  function endStroke(e) {
+    if (pen?.id !== e.pointerId) return;
+    if (e.type === "pointerup") trace(e);
+    else vertices.length = strokes.pop();
+    pen = null;
+    if (strokes.at(-1) === vertices.length) strokes.pop();
+    updateEditor();
+    drawOverlay();
   }
 
   function onTap(e) {
     if (!room.result) return;
+    if (!$("#roomStatus").hidden) return;
     const { x, y, id } = spotAt(e);
-    if (id) {
-      select(id === room.selected && !oneColumn.matches ? null : id, true);
-    } else {
-      rerun([...taps, [x, y]], "切出你點選的物件…");
+    if (vertices) {
+      // Physical clicks have already been handled by the pointer events.
+      if (e.detail || pen) return;
+      strokes.push(vertices.length);
+      vertices.push([x, y]);
+      updateEditor();
+      drawOverlay();
+      return;
     }
+    if (merging) {
+      if (id) toggleRegion(id);
+      return;
+    }
+    if (adding) {
+      if (id) return toast("這裡已有分區。請點未標記的物品，或取消後用「圈選物件」拆分。");
+      setAdding(false);
+      addPoint(x, y);
+      return;
+    }
+    if (id) select(id === room.selected && !oneColumn.matches ? null : id, true);
+    else select(null);
   }
 
   function select(id, fromCanvas = false) {
@@ -265,7 +458,7 @@ export function initRoom({ state, show, showLoading, getConfig, setMock }) {
   function roomFindings(res, stage, cfg) {
     const objs = res.objects, r = res.room, out = [];
     if (!objs.length) {
-      return [{ level: "info", text: "沒有偵測到物件。點一下照片上的家具或玩具，就能把它加入分析。" }];
+      return [{ level: "info", text: "請先按「單擊補選」或「圈選物件」。" }];
     }
     const ruleFor = (...conds) => cfg.rules.find((x) => x.stage === stage.id && conds.includes(x.condition));
 
@@ -361,14 +554,16 @@ export function initRoom({ state, show, showLoading, getConfig, setMock }) {
 
   function objectHead(o, stage) {
     return [
-      el("span", { class: "obj-num" }, String(o.id)),
+      el("span", { class: "obj-num", style: merging || room.mode === "regions" ? `--region-color:${regionColor(o.id)}` : "" }, String(o.id)),
       objectThumb(o),
       el("div", { class: "obj-head" },
         el("b", {}, o.label),
         el("span", { class: "obj-level" }, el("i", { class: "vis-dot", "aria-hidden": "true" }), VIS[o.visibility[stage.id]].label),
         el("span", { class: "obj-swatches", "aria-hidden": "true" },
           ...o.colors.slice(0, 4).map((c) => el("i", { style: `background:${c.hex}` }))),
-        o.source === "tap" && el("small", { class: "muted" }, "點選加入")),
+        o.source === "tap" && el("small", { class: "muted" }, "點選加入"),
+        o.source === "manual" && el("small", { class: "muted" }, "手動圈選"),
+        o.source === "merged" && el("small", { class: "muted" }, "已合併")),
     ];
   }
 
@@ -406,9 +601,17 @@ export function initRoom({ state, show, showLoading, getConfig, setMock }) {
     ul.innerHTML = "";
     $("#roomObjTitle").textContent = `物件（${objs.length}）`;
     for (const o of objs) {
+      if (merging) {
+        const choice = el("button", { type: "button", class: "obj merge-choice", "data-id": o.id,
+          "aria-pressed": String(merging.has(o.id)) }, ...objectHead(o, stage));
+        choice.addEventListener("click", () => toggleRegion(o.id));
+        ul.append(choice);
+        continue;
+      }
       const det = el("details", { class: `obj lvl-${o.visibility[stage.id]}`, "data-id": String(o.id) },
         el("summary", {}, ...objectHead(o, stage)), objectBody(o, stage, cfg));
       det.addEventListener("toggle", () => {
+        if (!det.isConnected) return;
         if (det.open) select(o.id);
         else if (room.selected === o.id) select(null);
       });
@@ -424,18 +627,18 @@ export function initRoom({ state, show, showLoading, getConfig, setMock }) {
     $("#roomAge").textContent = `對 ${formatAge(state.age)}（${stage.label}）的孩子，這個房間`;
     $("#roomLevel span").textContent = `整體${VIS[lvl].label}`;
     const counts = $("#roomCounts");
+    const levels = res.objects.map((o) => o.visibility[stage.id]);
     counts.innerHTML = "";
     for (const k of ["high", "mid", "low"]) {
-      counts.append(el("span", { class: `count lvl-${k}` }, el("i", { "aria-hidden": "true" }), `${VIS[k].label} ${r.level_counts[k]} 件`));
+      counts.append(el("span", { class: `count lvl-${k}` }, el("i", { "aria-hidden": "true" }), `${VIS[k].label} ${levels.filter((v) => v === k).length} 件`));
     }
     const fl = $("#roomFindings");
     fl.innerHTML = "";
     roomFindings(res, stage, cfg).forEach((f) => fl.append(findingItem(f)));
 
-    $("#roomHint").textContent = (res.mock ? "示範模式：物品是依顏色切出的色塊，不是辨識出來的物件。" : "") + (res.objects.length
-      ? `找到 ${res.objects.length} 件物品。沒找到的，點照片加入。`
-      : "沒有自動找到物品，點一下照片上的家具或玩具即可加入。");
-    $("#roomClearPoints").hidden = !room.points.length;
+    const count = res.objects.length;
+    $("#roomHint").textContent = `找到 ${count} 件物品`;
+    updateEditor();
 
     renderPalette(r.palette);
     renderCategories(r.infant_categories);
@@ -576,14 +779,128 @@ export function initRoom({ state, show, showLoading, getConfig, setMock }) {
   $("#roomCamera").addEventListener("change", onFile);
   $("#roomAlbum").addEventListener("change", onFile);
   $$("[data-room-sample]").forEach((b) => b.addEventListener("click", () => start(b.dataset.roomSample)));
-  $("#roomCanvas").addEventListener("click", onTap);
+  function toggleRegion(id) {
+    if (merging.has(id)) merging.delete(id);
+    else merging.add(id);
+    $(`#roomObjects [data-id="${id}"]`).setAttribute("aria-pressed", String(merging.has(id)));
+    updateEditor();
+    drawOverlay();
+  }
+
+  function setMergeMode(active) {
+    room.selected = null;
+    merging = active ? new Set() : null;
+    const cfg = getConfig();
+    renderObjects(room.result.objects, stageFor(cfg, state.age), cfg);
+    updateEditor();
+    drawOverlay();
+  }
+
+  function setAdding(active) {
+    adding = active;
+    select(null);
+    updateEditor();
+    if (active) $("#tapCancel").focus({ preventScroll: true });
+  }
+
+  $("#tapStart").addEventListener("click", () => {
+    if ($("#roomStatus").hidden) setAdding(true);
+  });
+  $("#tapCancel").addEventListener("click", () => {
+    setAdding(false);
+    $("#tapStart").focus({ preventScroll: true });
+  });
+  document.addEventListener("keydown", (e) => {
+    if (adding && e.key === "Escape") $("#tapCancel").click();
+  });
+  $("#mergeStart").addEventListener("click", () => {
+    if ($("#roomStatus").hidden) setMergeMode(true);
+  });
+  $("#mergeCancel").addEventListener("click", () => setMergeMode(false));
+  $("#mergeApply").addEventListener("click", () => {
+    if (merging?.size >= 2) commitEdit(mergeRegions, merging);
+  });
+  $("#regionStart").addEventListener("click", () => {
+    if (!$("#roomStatus").hidden) return;
+    select(null);
+    vertices = [];
+    updateEditor();
+    drawOverlay();
+  });
+  $("#regionBack").addEventListener("click", () => {
+    if (pen) return;
+    vertices.length = strokes.pop();
+    updateEditor();
+    drawOverlay();
+  });
+  $("#regionCancel").addEventListener("click", () => {
+    vertices = null;
+    updateEditor();
+    drawOverlay();
+  });
+  $("#regionApply").addEventListener("click", () => {
+    if (!pen) commitEdit(outlineObject, vertices);
+  });
+
+  async function commitEdit(edit, selection, points = room.points) {
+    const status = $("#roomStatus");
+    if (!status.hidden && edit !== addTappedRegion) return;
+    const run = ++roomRun;
+    try {
+      let next = edit(room.work, room.result, selection, state.age, getConfig());
+      if (!room.result.mock) {
+        if (!room.result.originalUpload || typeof api.remeasureRoom !== "function") {
+          throw new Error("網頁版本已更新，請重新整理後再載入照片。");
+        }
+        setMeasuring(true);
+        next = await api.remeasureRoom(room.result.originalUpload, next, state.age);
+        if (run !== roomRun) return;
+      }
+      // Keep the original and nine recent results to bound memory on phones.
+      const history = [...room.edits, { result: room.result, mode: room.mode, points: room.points }];
+      if (history.length > 10) history.splice(1, 1);
+      room.edits = history;
+      vertices = null;
+      merging = null;
+      room.mode = "regions";
+      apply(next, room.image, points);
+    } catch (error) {
+      if (run === roomRun) toast(error.message);
+    } finally {
+      if (run === roomRun) setMeasuring(false);
+    }
+  }
+  $("#regionUndo").addEventListener("click", () => {
+    const previous = room.edits.at(-1);
+    room.edits = room.edits.slice(0, -1);
+    room.mode = previous.mode;
+    apply(previous.result, room.image, previous.points);
+  });
+  const canvas = $("#roomCanvas");
+  canvas.addEventListener("pointerdown", beginStroke);
+  canvas.addEventListener("pointermove", trace);
+  canvas.addEventListener("pointerup", endStroke);
+  canvas.addEventListener("pointercancel", endStroke);
+  canvas.addEventListener("lostpointercapture", endStroke);
+  canvas.addEventListener("click", onTap);
   new ResizeObserver(() => room.result && drawOverlay()).observe($("#roomCanvas"));
   $("#roomRescan").addEventListener("click", () => $("#roomCamera").click());
-  $("#roomClearPoints").addEventListener("click", () => rerun([], "重新分析…"));
-  $$("#roomMode button").forEach((b) => b.addEventListener("click", () => {
+  const modes = $$("#roomMode button");
+  $("#roomMode").addEventListener("keydown", (event) => {
+    const step = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 }[event.key];
+    if (!step) return;
+    event.preventDefault();
+    const next = modes[(modes.indexOf(event.target) + step + modes.length) % modes.length];
+    next.focus();
+    next.click();
+  });
+  modes.forEach((b) => b.addEventListener("click", () => {
     room.mode = b.dataset.mode;
-    $$("#roomMode button").forEach((x) => x.setAttribute("aria-checked", String(x === b)));
+    updateEditor();
     drawOverlay();
+    $$("#roomObjects details").forEach((d) => {
+      $(".obj-num", d).style.setProperty("--region-color", room.mode === "regions" ? regionColor(+d.dataset.id) : "");
+    });
   }));
 
   let ageTimer;
@@ -595,6 +912,11 @@ export function initRoom({ state, show, showLoading, getConfig, setMock }) {
       ageTimer = setTimeout(render, 150);
     },
     save() {
+      roomRun++;
+      setMeasuring(false);
+      if (adding) setAdding(false);
+      if (merging) setMergeMode(false);
+      if (vertices) $("#regionCancel").click();
       restY = room.selected = null;
       sheet.shut();
       return { ...room };
@@ -602,6 +924,7 @@ export function initRoom({ state, show, showLoading, getConfig, setMock }) {
     load(saved) {
       if (saved.result === room.result && room.age === state.age) return;
       Object.assign(room, saved);
+      setMock(!!room.result.mock);
       state.roomResult = room.result;
       render();
     },

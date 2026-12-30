@@ -137,11 +137,30 @@ export async function room(canvas, age, points, config) {
   form.append("age_months", String(age));
   form.append("points", JSON.stringify(points));
   try {
-    return await (await post("/api/room", form)).json();
+    const result = await (await post("/api/room", form)).json();
+    // Keep the exact bytes used by the first analysis, avoiding JPEG re-encoding.
+    result.originalUpload = form.get("image");
+    return result;
   } catch (e) {
     if (e instanceof NotImplemented) await loadNameModel();
     if (e instanceof NotImplemented) return roomMock(canvas, age, points, config);
     throw e;
+  }
+}
+
+// Never switch an existing backend assessment to demo measurements on failure.
+export async function remeasureRoom(originalUpload, edit, age) {
+  const form = new FormData();
+  form.append("image", originalUpload, "room.jpg");
+  form.append("labels", new Blob([edit.labels]), "labels.bin");
+  form.append("objects", JSON.stringify(edit.objects));
+  form.append("age_months", String(age));
+  try {
+    const response = await post("/api/room/remeasure", form);
+    return { ...(await response.json()), originalUpload, labels: edit.labels };
+  } catch (error) {
+    if (error instanceof NotImplemented) throw new Error("暫時無法連線到後端，請稍後重試。");
+    throw error;
   }
 }
 

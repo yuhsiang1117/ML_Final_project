@@ -6,16 +6,18 @@ Planned: /api/babyview (the browser renders it for now) — contract in web/js/a
 import io
 import json
 import os
+from typing import Literal
 
 import numpy as np
 import torch
 from fastapi import Body, Depends, FastAPI, File, Form, HTTPException, Query, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from PIL import Image, UnidentifiedImageError
+from pydantic import BaseModel, Field
 
 from . import storage
 from .pipeline.config import load_config
-from .pipeline.room import analyze_room
+from .pipeline.room import MAX_SIDE, analyze_room, remeasure_room
 from .pipeline.similarity import find_similar_records, summarize_records
 from .pipeline.single import SelectionError, analyze_object, detect_objects, outline_objects, parse_selection
 from .pipeline.whitebalance import METHODS, WhiteBalanceError, parse_box
@@ -105,6 +107,38 @@ async def room(image: UploadFile = File(...), age_months: int = Form(6), points:
     try:
         return await run_in_threadpool(analyze_room, rgb, age, pts, load_config(), wb, parse_box(card_box))
     except WhiteBalanceError as e:
+        raise HTTPException(400, str(e)) from e
+
+
+class RegionInfo(BaseModel):
+    source: Literal["detected", "tap", "manual", "merged"]
+    label: str = Field(default="", max_length=120)
+    label_en: str = Field(default="", max_length=120)
+    score: float = Field(default=1, ge=0, le=1)
+
+
+@app.post("/api/room/remeasure")
+async def remeasure(image: UploadFile = File(...), labels: UploadFile = File(...),
+                    objects: str = Form(...), age_months: int = Form(6),
+                    wb: str = Form("none"), card_box: str = Form("")) -> dict:
+    """Original JPEG and one unsigned byte per pixel in the resized room image."""
+    if wb not in METHODS:
+        raise HTTPException(400, "白平衡設定錯誤")
+    try:
+        items = json.loads(objects)
+        if not isinstance(items, list) or not 1 <= len(items) <= 255:
+            raise ValueError
+        regions = [RegionInfo(**item).model_dump() for item in items]
+    except (TypeError, ValueError) as e:
+        raise HTTPException(400, "分區資料格式錯誤") from e
+    data = await labels.read(MAX_SIDE * MAX_SIDE + 1)
+    if len(data) > MAX_SIDE * MAX_SIDE:
+        raise HTTPException(413, "分區圖太大")
+    rgb = await _read_upload(image)
+    try:
+        return await run_in_threadpool(remeasure_room, rgb, max(0, min(60, age_months)), data,
+                                       regions, load_config(), wb, parse_box(card_box))
+    except ValueError as e:
         raise HTTPException(400, str(e)) from e
 
 

@@ -345,23 +345,124 @@ function suggestions(present, age) {
 
 /** @returns a result in the same shape the real /api/room returns (see api.js), with `labels` in place of `label_map`. */
 export function roomMock(srcCanvas, age, points, config) {
-  const T = config.thresholds;
   const { W, H, data } = readPixels(srcCanvas);
-  const N = W * H;
   const { lab, blur } = labImages(data, W, H);
   const fh = segment(blur, W, H);
   const { seg, n } = mergeWeak(fh.seg, fh.n, blur, W, H);
   const { owner, count } = findObjects(seg, n, blur, W, H);
 
   // taps claim pixels no object owns yet
-  const sources = Array.from({ length: count }, () => "region");
+  const sources = Array.from({ length: count }, () => ({ source: "region" }));
   for (const [x, y] of points) {
     const px = tapRegion(owner, fh.seg, blur, W, H, x, y);
     if (px.length < 50) continue;
-    sources.push("tap");
+    sources.push({ source: "tap" });
     for (const p of px) owner[p] = sources.length;
   }
 
+  return analyzeLabels(data, lab, W, H, indexLabels(owner, sources, W, H, 50), age, config);
+}
+
+// The last polygon owns the overlap. Keep the original label map intact for undo.
+export function outlineObject(work, result, vertices, age, config) {
+  const { width: W, height: H, labels, objects } = result;
+  const mask = document.createElement("canvas");
+  mask.width = W;
+  mask.height = H;
+  const ctx = mask.getContext("2d");
+  for (const [x, y] of vertices) ctx.lineTo(x * W, y * H);
+  ctx.fill("evenodd");
+  const pixels = ctx.getImageData(0, 0, W, H).data;
+  const owner = new Uint16Array(labels);
+  const sources = [...objects];
+  const id = sources.push({ source: "manual" });
+  const area = new Uint32Array(id);
+  const covered = new Uint32Array(id);
+  let size = 0;
+  for (let i = 0; i < owner.length; i++) {
+    const original = labels[i];
+    area[original]++;
+    if (pixels[4 * i + 3] < 128) continue;
+    covered[original]++;
+    owner[i] = id;
+    size++;
+  }
+  if (size < 50) throw new Error("範圍太小，請多圈一些。");
+
+  // Absorb thin remnants of mostly enclosed regions, without picking up
+  // distant fragments of the same label or filling in nearby background.
+  const merge = area.map((count, i) => Number(i > 0 && covered[i] > 0 && covered[i] >= 0.75 * count));
+  if (merge.includes(1)) {
+    ctx.closePath();
+    ctx.lineJoin = "round";
+    const margin = Math.max(3, Math.round(Math.min(W, H) * 0.04));
+    ctx.lineWidth = 2 * margin;
+    ctx.stroke();
+    const band = ctx.getImageData(0, 0, W, H).data;
+    for (let i = 0; i < owner.length; i++) {
+      if (merge[labels[i]] && band[4 * i + 3] >= 128) owner[i] = id;
+    }
+  }
+  return remeasure(work, result, owner, sources, age, config, 50);
+}
+
+// A union changes ownership only. Leave gaps, holes and unselected objects intact.
+export function mergeRegions(work, result, selected, age, config) {
+  const targets = new Set(result.objects.filter(o => selected.has(o.id)).map(o => o.id));
+  if (targets.size < 2) throw new Error("請至少選取兩個分區。");
+  const owner = new Uint16Array(result.labels);
+  const sources = [...result.objects];
+  const merged = sources.push({ source: "merged" });
+  for (let i = 0; i < owner.length; i++) {
+    if (targets.has(owner[i])) owner[i] = merged;
+  }
+  return remeasure(work, result, owner, sources, age, config, 1);
+}
+
+// After a manual edit, copy only the newly tapped region into unclaimed pixels.
+export function addTappedRegion(work, result, { labels, added }, age, config) {
+  const owner = new Uint16Array(result.labels);
+  const sources = [...result.objects, added];
+  let size = 0;
+  for (let i = 0; i < owner.length; i++) {
+    if (!owner[i] && labels[i] === added.id) {
+      owner[i] = sources.length;
+      size++;
+    }
+  }
+  if (size < 50) throw new Error("沒能切出這件物品，請改用「圈選物件」。");
+  return remeasure(work, result, owner, sources, age, config, 1);
+}
+
+function remeasure(work, result, owner, sources, age, config, minArea) {
+  const { width: W, height: H } = work;
+  const indexed = indexLabels(owner, sources, W, H, minArea);
+  if (!result.mock) {
+    const objects = indexed.order.map(i => {
+      const { source, label, label_en, score } = sources[i - 1];
+      return { source, label, label_en, score };
+    });
+    return { labels: indexed.labels, objects };
+  }
+  const data = work.getContext("2d").getImageData(0, 0, W, H).data;
+  const { lab } = labImages(data, W, H);
+  return analyzeLabels(data, lab, W, H, indexed, age, config);
+}
+
+// A single named colour needs a majority to describe the whole object.
+// Combine clusters with the same name (e.g. sunlit and shaded faces).
+function paletteLabel(colors) {
+  const shares = new Map();
+  for (const { name, ratio } of colors) shares.set(name, (shares.get(name) || 0) + ratio);
+  const majority = [...shares].find(([, share]) => share > 0.5);
+  if (!majority && shares.size > 1) return "多色物件";
+  const name = majority ? majority[0] : colors[0].name;
+  return name.endsWith("色") ? `${name}物品` : `${name}色物品`;
+}
+
+// Reuse the room measurements without running segmentation again.
+function indexLabels(owner, sources, W, H, minArea) {
+  const N = W * H;
   // per-object pixel stats, then ids by size (largest first), as room.py does
   const total = sources.length;
   const area = new Float64Array(total + 1), box = Array.from({ length: total + 1 }, () => [W, H, -1, -1]);
@@ -376,23 +477,30 @@ export function roomMock(srcCanvas, age, points, config) {
     if (x > b[2]) b[2] = x;
     if (y > b[3]) b[3] = y;
   }
-  const order = [...Array(total).keys()].map((i) => i + 1).filter((o) => area[o] >= 50).sort((a, b) => area[b] - area[a]);
+  const order = [...Array(total).keys()].map((i) => i + 1).filter((o) => area[o] >= minArea).sort((a, b) => area[b] - area[a]);
+  if (order.length > 255) throw new Error("分區已達上限，請先復原。");
   const newId = new Uint8Array(total + 1);
   order.forEach((o, i) => (newId[o] = i + 1));
   const labels = new Uint8Array(N);
   for (let p = 0; p < N; p++) labels[p] = newId[owner[p]];
+  return { labels, order, sources, area, box, cx, cy };
+}
 
+function analyzeLabels(data, lab, W, H, indexed, age, config) {
+  const { labels, order, sources, area, box, cx, cy } = indexed;
+  const T = config.thresholds;
+  const N = W * H;
   const objects = order.map((o, i) => {
     const id = i + 1, b = box[o];
     const { inside, ring } = bands(labels, id, b, area[o], W, H);
-    const res = analyzeRegion(data, W, H, inside, ring, config, age);
-    const name = colorName(res.colors[0].lab);
-    const tap = sources[o - 1] === "tap";
+    const res = analyzeRegion(data, W, H, inside, ring, config, age, area[o]);
+    const { source, label, label_en, score } = sources[o - 1];
     return {
       id,
-      label: tap ? "點選的物件" : name.endsWith("色") ? `${name}物品` : `${name}色物品`,
-      source: tap ? "tap" : "region",
-      score: 1,
+      label: label_en ? label : source === "tap" ? "點選的物件" : paletteLabel(res.colors),
+      label_en,
+      source,
+      score: score ?? 1,
       bbox: [b[0] / W, b[1] / H, (b[2] - b[0] + 1) / W, (b[3] - b[1] + 1) / H],
       centroid: [cx[o] / area[o] / W, cy[o] / area[o] / H],
       colors: res.colors, features: res.features, conditions: res.conditions, visibility: res.visibility,

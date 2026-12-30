@@ -104,6 +104,9 @@ li.cont { list-style: none; }
 <p>我們用 27 個英文提示詞（如 crib、stacking rings、stuffed animal）驅動 YOLO-World（<code>yolov8s-worldv2</code>），信心門檻設為 0.05，並採用不分類別的 NMS，避免同一件物品以不同名稱重複出現。偵測框交給 MobileSAM 產生遮罩；漏找的物品可以由使用者點選加入。遮罩重疊時，像素歸給較小的物件，例如沙發上的玩具。</p>
 <p><b>兩次偵測。</b>初期測試發現，米色玩具放在淡色背景前常被漏掉。我們因此讓偵測器看兩張照片：原圖，以及一張增強版（圖 3）。增強版在 CIELAB 中產生，分三步：（1）把亮度 L* 的第 0.5 至 99.5 百分位拉伸到完整範圍；（2）套用 CLAHE [11]，以 8×8 區塊加強局部對比；（3）把 a*、b* 乘以 1.8。兩組框依信心分數排序合併，IoU 達 0.5 時只留分數高的。<b>增強版只用來找物件，顏色一律在原圖上量測</b>，否則米色會被誤判為鮮豔。</p>
 
+<p><b>使用者輔助的物件分割修正。</b>房間評估以不同顏色和編號標出各區。漏找的玩具可用「單擊補選」加入。若相鄰的積木被切成同一區，家長可沿其中一塊的輪廓圈選，把它分出來單獨分析。若同一件玩具被切成好幾區，則可用「合併分區」取各區遮罩的聯集。圈選或合併後，系統沿用原圖與修正後的遮罩，重新量測顏色與背景對比，並更新房間評估，不必再跑一次偵測與分割模型。</p>
+<p>為了檢查合併時會不會把中間的背景也算進去，我們在房間評估範例中選取彼此分開的疊疊樂（1 號）和積木（3 號）。逐像素比對後，合併範圍恰好等於兩區的聯集，中間的背景與未選取的積木（2 號）都維持原來的範圍。</p>
+
 <h3>3.3　色彩量測</h3>
 <p>遮罩內的像素先從 sRGB 還原為線性 RGB，再轉為 CIELAB。彩度定義為</p>
 <div class="eq"><math display="block"><msup><mi>C</mi><mo>*</mo></msup><mo>=</mo><msqrt><mrow><msup><mrow><mi>a</mi><mo>*</mo></mrow><mn>2</mn></msup><mo>+</mo><msup><mrow><mi>b</mi><mo>*</mo></mrow><mn>2</mn></msup></mrow></msqrt></math><span>(1)</span></div>
@@ -136,7 +139,7 @@ li.cont { list-style: none; }
 <p class="flush">問題中寫明年齡時 w = 0.5，年齡只來自 App 設定時 w = 0.15。家長常說的「米色」「莫蘭迪」則先對應到資料中的「低彩度」。</p>
 <figure class="wide"><img src="fig/rag.svg" alt="育兒問答流程圖"><figcaption><b>圖 6</b>育兒問答流程。兩種模型的權限不同：本地小模型只能選出句子編號；Gemini 可以改寫，但每句都要附上原文引文，由程式核對。</figcaption></figure>
 <p><b>依模型能力分配權限。</b>開發時我們發現，3B 模型即使拿到正確段落，仍會把「新生兒並非只能看見黑白」回答成相反的意思。因此本地模型<b>只負責選句子編號</b>，畫面顯示的是研究資料原文。Gemini 可以改寫，但每句話都要附上原文引文，引文不存在、出現資料中沒有的數字，或與研究方向相反的句子都會被刪除。涉及就醫、嬰兒床睡眠安全的提醒由人撰寫，完全不經過模型。</p>
-<figure class="wide"><div class="shots ui" style="width:86%;margin:auto"><img src="fig/ui_home.jpg" alt="首頁"><img src="fig/ui_room.jpg" alt="房間評估"><img src="fig/ui_result.jpg" alt="單件結果"><img class="low" src="fig/ui_ask.jpg" alt="育兒問答"></div>
+<figure class="wide"><div class="shots ui" style="width:86%;margin:auto"><img src="fig/ui_home.jpg" alt="首頁"><img src="fig/ui_room.jpg" alt="房間評估的分區檢視：1 號為疊疊樂，2、3 號為積木，下方可補選、圈選或合併分區"><img src="fig/ui_result.jpg" alt="單件結果"><img class="low" src="fig/ui_ask.jpg" alt="育兒問答"></div>
 <figcaption><b>圖 7</b>手機介面。由左至右：首頁、房間評估、單件分析結果（含寶寶視角與判斷原因）、育兒問答。</figcaption></figure>
 
 <h2>4　實驗</h2>

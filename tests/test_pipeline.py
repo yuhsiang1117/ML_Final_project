@@ -155,6 +155,41 @@ class RoomTests(unittest.TestCase):
         self.assertTrue({"黃", "綠", "藍", "紫"} <= missing and "紅" not in missing)
         self.assertTrue(res["label_map"].startswith("data:image/png;base64,"))
 
+    def test_remeasure_uses_the_original_measurements_without_inference(self):
+        photo = np.full((100, 100, 3), BEIGE, np.uint8)
+        photo[15:55, 15:45] = RED
+        mask = np.zeros((100, 100), bool)
+        mask[15:55, 15:45] = True
+        det = dict(box=[15, 15, 45, 55], label="玩具", label_en="toy", score=0.6)
+        with mock.patch.multiple(room_mod.models, detect=mock.Mock(return_value=[det]),
+                                 segment_boxes=mock.Mock(return_value=[mask]),
+                                 segment_points=mock.Mock(return_value=[])):
+            before = room_mod.analyze_room(photo, 6, [], CONFIG)
+        with mock.patch.multiple(room_mod.models, detect=mock.Mock(), segment_boxes=mock.Mock(),
+                                 segment_points=mock.Mock()):
+            after = room_mod.remeasure_room(photo, 6, mask.tobytes(), before["objects"], CONFIG)
+            room_mod.models.detect.assert_not_called()
+            room_mod.models.segment_boxes.assert_not_called()
+            room_mod.models.segment_points.assert_not_called()
+        self.assertEqual(before, after)
+
+    def test_edited_union_preserves_unselected_object(self):
+        photo = np.full((100, 100, 3), BEIGE, np.uint8)
+        photo[40:60, 40:60] = RED
+        labels = np.zeros((100, 100), np.uint8)
+        labels[:25] = labels[75:] = 1
+        labels[40:60, 40:60] = 2
+        parts = [dict(source=src, label="", label_en="", score=1) for src in ("merged", "manual")]
+        result = room_mod.remeasure_room(photo, 6, labels.tobytes(), parts, CONFIG)
+        self.assertEqual(result["room"]["object_coverage"], 0.54)
+        self.assertEqual([o["features"]["area_ratio"] for o in result["objects"]], [0.5, 0.04])
+        png = base64.b64decode(result["label_map"].split(",")[1])
+        np.testing.assert_array_equal(np.asarray(Image.open(io.BytesIO(png))), labels)
+        with self.assertRaises(ValueError):
+            room_mod.remeasure_room(photo, 6, labels.tobytes()[:-1], parts, CONFIG)
+        with self.assertRaises(ValueError):
+            room_mod.remeasure_room(photo, 6, labels.tobytes(), parts[:1], CONFIG)
+
 
 class SingleObjectTests(unittest.TestCase):
     def stubs(self, boxes=(), masks=()):

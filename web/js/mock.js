@@ -189,7 +189,7 @@ export function analyzeMock(srcCanvas, selection, age, config) {
  * data: RGBA pixels of a W×H image; inside / ring: pixel indices of the object and of the
  * band around it that serves as its local background.
  */
-export function analyzeRegion(data, W, H, inside, ring, config, age) {
+export function analyzeRegion(data, W, H, inside, ring, config, age, maskArea = inside.length) {
   const T = config.thresholds;
   const labs = [], chromas = [];
   const inLin = [0, 0, 0, 0], ringLin = [0, 0, 0, 0], ringLab = [0, 0, 0];
@@ -238,7 +238,8 @@ export function analyzeRegion(data, W, H, inside, ring, config, age) {
 
   // conditions (stages.json "conditions")
   const vividArea = areaWhere(colors, (cl) => Cof(cl) >= T.vivid);
-  const areaRatio = labs.length / (W * H);
+  // Room masks use an eroded interior for colour sampling only.
+  const areaRatio = maskArea / (W * H);
   const chromatic = colors.filter((cl) => Cof(cl) >= T.infant_category_min_chroma);
   const conditions = [];
   if (chromaMain < T.low_chroma) conditions.push("low_chroma");
