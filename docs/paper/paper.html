@@ -7,7 +7,7 @@
 @page { size: A4; margin: 17mm 15mm 18mm; @bottom-center { content: counter(page); font: 9pt "Liberation Serif", "Times New Roman", serif; } }
 * { box-sizing: border-box; }
 html { background: #fff; color: #111; }
-body { margin: 0 auto; max-width: 180mm; font: 9.4pt/1.56 "Liberation Serif", "Times New Roman", "Noto Serif CJK TC", "Noto Serif TC", "PMingLiU", serif; text-align: justify; }
+body { margin: 0 auto; max-width: 180mm; font: 9.4pt/1.48 "Liberation Serif", "Times New Roman", "Noto Serif CJK TC", "Noto Serif TC", "PMingLiU", serif; text-align: justify; }
 header { text-align: center; margin-bottom: 5mm; }
 h1 { font-size: 17pt; line-height: 1.35; margin: 0 0 1.5mm; }
 .en-title { font-size: 11.5pt; font-style: italic; margin: 0 0 3mm; }
@@ -43,7 +43,7 @@ sub, sup { font-size: .72em; line-height: 0; }
 .shots { display: grid; gap: 2mm; }
 .shots.ui { grid-template-columns: repeat(4, 1fr); }
 .shots.bv { grid-template-columns: auto repeat(4, 1fr); align-items: center; font-size: 8.3pt; }
-.shots.ui img { aspect-ratio: 390 / 765; object-fit: cover; object-position: top; border: .5pt solid #bbb; border-radius: 1.5mm; width: 100%; display: block; }
+.shots.ui img { height: 80mm; aspect-ratio: 390 / 765; object-fit: cover; object-position: top; border: .5pt solid #bbb; border-radius: 1.5mm; width: 100%; display: block; }
 .shots.ui img.low { object-position: bottom; }
 .shots.bv img { width: 100%; display: block; }
 .refs { font-size: 8.2pt; line-height: 1.42; padding-left: 2em; text-align: left; }
@@ -54,7 +54,11 @@ sub, sup { font-size: .72em; line-height: 0; }
 .work td { padding: 2.2mm 1mm; border-bottom: .4pt solid #bbb; }
 .work .sum td { font-weight: 700; border-top: .6pt solid #111; border-bottom: 0; padding-block: 1.2mm; }
 code { font: .92em "Liberation Mono", monospace; }
-/* Pages are built by paginate.js; 262 mm is A4 minus the margins. */
+figure img[src="fig/pipeline-web.png"] { width: 94%; margin: auto; }
+figure:has(img[src="fig/twopass.svg"]) { margin: 6mm 0 7mm; }
+figure:has(img[src="fig/stages.svg"]) { margin: 5mm 0 6mm; }
+.cols > figure:has(img[src="fig/twopass.svg"]) ~ p:has(~ figure .bv) { line-height: 1.78; }
+.work td:nth-child(2) { text-wrap: wrap; }
 .page { width: 180mm; height: 261.5mm; display: flex; flex-direction: column; break-after: page; overflow: hidden; text-rendering: geometricPrecision; }
 .page:last-of-type { break-after: auto; }
 .page > * { flex: none; }
@@ -66,7 +70,7 @@ p.cont { text-indent: 0; }
 li.cont { list-style: none; }
 @media screen { .page { margin: 10mm auto; } }
 </style>
-<script src="paginate.js"></script>
+
 </head>
 <body>
 <header>
@@ -115,7 +119,7 @@ li.cont { list-style: none; }
 <p><b>色名。</b>每塊主色的名稱（白、灰、黑、米色等 12 類）由 multinomial logistic regression 預測，輸入是這塊顏色的明度、彩度與色相共 13 個特徵。訓練用的標註只寫整件物品有哪些顏色，沒有指明是哪一塊，因此以 EM 訓練：先估計每塊主色屬於物品標註中的哪個色名，再用這些權重重新訓練，重複 8 次。色名只用於顯示與 AI 建議的輸入；低彩度、明顯程度與提醒都由量測值決定，不受色名影響。</p>
 <p>特徵經門檻轉成條件，例如主要彩度低於 20 為「低彩度」。條件再與月齡對照幼教系整理的 12 條規則，產生附研究出處的提醒卡。</p>
 
-<figure class="wide"><img src="fig/twopass.svg" alt="兩次偵測的流程與範例" style="width:86%;margin:auto"><figcaption><b>圖 3</b>兩次偵測。左圖的框是只看原圖的結果，疊疊樂沒有被找到；合併增強版的結果後就找到了。照片是我們用程式繪製的合成範例。</figcaption></figure>
+<figure class="wide"><img src="fig/twopass.svg" alt="兩次偵測的流程與範例" style="width:98%;margin:auto"><figcaption><b>圖 3</b>兩次偵測。左圖的框是只看原圖的結果，疊疊樂沒有被找到；合併增強版的結果後就找到了。照片是我們用程式繪製的合成範例。</figcaption></figure>
 
 <h3>3.4　依月齡調整的明顯程度</h3>
 <p>對月齡 m，我們把紅綠與藍黃兩軸分別乘上比例 α<sub>m</sub>、β<sub>m</sub>，再扣除彩度閾值 T<sub>m</sub>，得到每個主色的有效彩度；亮度對比則依 γ<sub>m</sub> 縮小：</p>
@@ -124,7 +128,7 @@ li.cont { list-style: none; }
 <p class="flush">當 C<sub>m</sub> ≥ 25（或 ≥ 8）的面積達物件的 20%，顏色一項判為「明顯」（或「普通」）；K<sub>m</sub> ≥ 3（或 ≥ 1.8）時，明暗一項判為「明顯」（或「普通」）。最後取兩項中較好的結果，因為嬰兒可以靠其中任何一種線索注意到物品。參數隨月齡的變化見圖 4。</p>
 <p>同一組參數也用來模擬<b>寶寶視角</b>（圖 5）：依該月齡的視力做低通濾波（假設照片涵蓋 60° 視野，小數視力 × 30 約為可分辨的 cycles/degree），再套用式 (3) 的辨色限制並降低對比。這是幫助家長理解的示意，不是精確的視覺重建。</p>
 <figure><img src="fig/stages.svg" alt="視覺參數隨月齡的變化"><figcaption><b>圖 4</b>0 至 12 個月的視覺參數。左：紅綠（α）、藍黃（β）與明暗對比（γ）的比例；右：彩度閾值 T。0 至 3 個月的數值是由文獻描述推估，待幼教系確認。</figcaption></figure>
-<figure class="wide"><div class="shots bv" style="width:84%;margin:auto">
+<figure class="wide"><div class="shots bv" style="width:98%;margin:auto">
 <span></span><span>新生兒</span><span>3 個月</span><span>12 個月</span><span>原始照片</span>
 <span>米色</span><img src="fig/bv_beige_0.jpg" alt=""><img src="fig/bv_beige_3.jpg" alt=""><img src="fig/bv_beige_12.jpg" alt=""><img src="fig/bv_beige_adult.jpg" alt="">
 <span>鮮豔</span><img src="fig/bv_colorful_0.jpg" alt=""><img src="fig/bv_colorful_3.jpg" alt=""><img src="fig/bv_colorful_12.jpg" alt=""><img src="fig/bv_colorful_adult.jpg" alt="">
@@ -139,7 +143,7 @@ li.cont { list-style: none; }
 <p class="flush">問題中寫明年齡時 w = 0.5，年齡只來自 App 設定時 w = 0.15。家長常說的「米色」「莫蘭迪」則先對應到資料中的「低彩度」。</p>
 <figure class="wide"><img src="fig/rag.svg" alt="育兒問答流程圖"><figcaption><b>圖 6</b>育兒問答流程。兩種模型的權限不同：本地小模型只能選出句子編號；Gemini 可以改寫，但每句都要附上原文引文，由程式核對。</figcaption></figure>
 <p><b>依模型能力分配權限。</b>開發時我們發現，3B 模型即使拿到正確段落，仍會把「新生兒並非只能看見黑白」回答成相反的意思。因此本地模型<b>只負責選句子編號</b>，畫面顯示的是研究資料原文。Gemini 可以改寫，但每句話都要附上原文引文，引文不存在、出現資料中沒有的數字，或與研究方向相反的句子都會被刪除。涉及就醫、嬰兒床睡眠安全的提醒由人撰寫，完全不經過模型。</p>
-<figure class="wide"><div class="shots ui" style="width:86%;margin:auto"><img src="fig/ui_home.jpg" alt="首頁"><img src="fig/ui_room.jpg" alt="房間評估的分區檢視：1 號為疊疊樂，2、3 號為積木，下方可補選、圈選或合併分區"><img src="fig/ui_result.jpg" alt="單件結果"><img class="low" src="fig/ui_ask.jpg" alt="育兒問答"></div>
+<figure class="wide"><div class="shots ui" style="width:98%;margin:auto"><img src="fig/ui_home.jpg" alt="首頁"><img src="fig/ui_room.jpg" alt="房間評估的分區檢視：1 號為疊疊樂，2、3 號為積木，下方可補選、圈選或合併分區"><img src="fig/ui_result.jpg" alt="單件結果"><img class="low" src="fig/ui_ask.jpg" alt="育兒問答"></div>
 <figcaption><b>圖 7</b>手機介面。由左至右：首頁、房間評估、單件分析結果（含寶寶視角與判斷原因）、育兒問答。</figcaption></figure>
 
 <h2>4　實驗</h2>
@@ -217,9 +221,9 @@ li.cont { list-style: none; }
 <ul>
 <li><b>偵測受環境影響。</b>目前使用的模型在光線不穩定的環境下輸出不穩定，容易找不到物體或是顏色判斷錯誤。</li>
 <li><b>育兒問答限制。</b>目前模型只支援與此研究相關的顏色與視覺發展問答，其他育兒問題需要進一步收集研究資料。</li>
-<li><b>試用樣本少。</b>目前無法說明介面是否真的幫助家長做決定。</li>
+<li><b>試用樣本少。</b>尚無法判斷介面能否幫助家長做決定。</li>
+<li><b>倫理與隱私。</b>伺服器不保留照片，觀察紀錄只存在使用者的手機。使用 Gemini 時，介面會先說明照片將傳送到外部服務。系統明確標示結果不是醫療或發展評估。</li>
 </ul>
-<p><b>倫理與隱私。</b>伺服器不保留照片，觀察紀錄只存在使用者的手機。使用 Gemini 時，介面會先說明照片將傳送到外部服務。系統明確標示結果不是醫療或發展評估。</p>
 
 <h2>6　結論與未來工作</h2>
 <p>我們把嬰幼兒色彩視覺的研究資料，轉成家長用手機就能操作的配色評估工具，並讓每個判斷都能追溯到量測值或研究出處。未來希望能提升偵測正確性與穩定度，以及擴充問答涵蓋的育兒主題並邀請家長試用。</p>
@@ -248,28 +252,16 @@ li.cont { list-style: none; }
 <h2>分工內容與佔比</h2>
 <table>
 <tr><th>姓名</th><th>分工內容</th><th class="n">佔比</th></tr>
-<tr><td>黃新勝</td><td><b>鮮奶採買, 柏志的愛徒, 哲榮的白月光</b></td><td class="n">16.6 %</td></tr>
-<tr><td>田俊騏</td><td>系統與技術流程設計、色名分類實驗、網頁介面和專案設計動畫、介紹</td><td class="n">16.6 %</td></tr>
-<tr><td>陳妤函</td><td>黃新勝的組員</td><td class="n">16.6 %</td></tr>
-<tr><td>江善有</td><td>黃新勝的組員</td><td class="n">16.6 %</td></tr>
-<tr><td>陳郁翔</td><td>黃新勝的組員</td><td class="n">16.6 %</td></tr>
-<tr><td>林威佑</td><td>黃新勝的組員</td><td class="n">16.6 %</td></tr>
+<tr><td>黃新勝</td><td>設計手機版 UI、月齡分析解說、中英文切換。<br>單件物品偵測、分析和輪廓擷取。<br>製作系統架構動畫。</td><td class="n">16.6 %</td></tr>
+<tr><td>田俊騏</td><td>調整電腦版 UI。<br>繪製模型訓練流程圖，撰寫網站上的系統運作說明。<br>進行色名分類實驗。</td><td class="n">16.6 %</td></tr>
+<tr><td>陳妤函</td><td>房間評估的物件補選、手動圈選、分區合併。<br>實作後端與示範模式的色彩及對比重新計算。</td><td class="n">16.6 %</td></tr>
+<tr><td>江善有</td><td>錄製 proposal 影片。<br>測試網站功能，提出修改意見。<br>檢查並校對 final report。</td><td class="n">16.6 %</td></tr>
+<tr><td>陳郁翔</td><td>專案初期的開發環境建置與整體系統架構設計、資料隱私設定。<br>房間物件分割與評估功能。<br>撰寫 final report。</td><td class="n">16.6 %</td></tr>
+<tr><td>林威佑</td><td>家長觀察紀錄、寶寶偏好分析。<br>實作 CIELAB 相似色比對。</td><td class="n">16.6 %</td></tr>
 <tr class="sum"><td colspan="2">合計</td><td class="n">100%</td></tr>
 </table>
 </section>
 
-<section class="work">
-<h2>分工表 v0</h2>
-<table>
-<tr><th>姓名</th><th>分工內容</th><th class="n">佔比</th></tr>
-<tr><td>黃新勝</td><td><b>鮮奶採買, 柏志的愛徒, 哲榮的白月光</b></td><td class="n">16.6 %</td></tr>
-<tr><td>田俊騏</td><td>黃新勝的組員</td><td class="n">16.6 %</td></tr>
-<tr><td>陳妤函</td><td>黃新勝的組員</td><td class="n">16.6 %</td></tr>
-<tr><td>江善有</td><td>黃新勝的組員</td><td class="n">16.6 %</td></tr>
-<tr><td>陳郁翔</td><td>黃新勝的組員</td><td class="n">16.6 %</td></tr>
-<tr><td>林威佑</td><td>黃新勝的組員</td><td class="n">16.6 %</td></tr>
-<tr class="sum"><td colspan="2">合計</td><td class="n">100%</td></tr>
-</table>
-</section>
+
 </body>
 </html>
